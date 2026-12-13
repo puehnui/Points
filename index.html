@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WhatsApp Points Game Scorer</title>
   <style>
-    /* Barebones, high-contrast, mobile-first CSS with 44px+ tap targets */
+    /* Barebones, high-contrast, mobile-first system UI with 44px+ touch targets */
     * {
       box-sizing: border-box;
     }
@@ -33,7 +33,6 @@
 
     p { margin: 4px 0 8px 0; }
 
-    /* Sections & Cards */
     .box {
       border: 1px solid #888888;
       border-radius: 6px;
@@ -76,11 +75,20 @@
       font-weight: bold;
       padding: 2px 6px;
       border-radius: 4px;
-      margin-left: 4px;
+      margin-left: 5px;
       vertical-align: middle;
     }
 
-    /* Tables */
+    .status-pill {
+      display: inline-block;
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid #666666;
+      background-color: #f5f5f5;
+      color: #222222;
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -102,9 +110,10 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* Inputs & Buttons (44px+ tap targets, 16px font to prevent iOS/Android zoom) */
+    /* Inputs & Buttons: 44px+ tap targets, 16px font to prevent mobile zoom */
     input[type="number"],
     input[type="text"],
+    input[type="url"],
     select,
     textarea {
       font-size: 16px;
@@ -135,7 +144,7 @@
     }
 
     button {
-      font-size: 16px;
+      font-size: 15px;
       min-height: 44px;
       min-width: 44px;
       padding: 8px 12px;
@@ -149,6 +158,11 @@
 
     button:active {
       background-color: #dddddd;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     button.primary {
@@ -168,7 +182,12 @@
       background-color: #fff5f5;
     }
 
-    /* Choice button groups */
+    button.small-btn {
+      min-height: 38px;
+      padding: 6px 10px;
+      font-size: 14px;
+    }
+
     .field-label {
       display: block;
       font-size: 13px;
@@ -179,25 +198,42 @@
 
     .btn-row {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
     }
 
     .btn-row.grid-3 button {
       flex: 1 1 30%;
       font-weight: bold;
+      font-size: 17px;
     }
 
     .btn-row.grid-4 button {
-      flex: 1 1 21%;
-      font-size: 22px;
-      padding: 6px;
+      flex: 1 1 22%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 4px;
+      min-height: 58px;
     }
 
     .btn-row.grid-3-emoji button {
       flex: 1 1 30%;
-      font-size: 22px;
-      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 4px;
+      min-height: 58px;
+    }
+
+    .emoji-btn-label {
+      font-size: 11px;
+      line-height: 1.1;
+      font-weight: 600;
     }
 
     button.selected {
@@ -206,7 +242,23 @@
       border-color: #111111;
     }
 
-    /* Action rows */
+    /* Inline SVG sizing */
+    .emoji-svg-lg {
+      width: 28px;
+      height: 28px;
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+
+    .emoji-svg-sm {
+      width: 19px;
+      height: 19px;
+      display: inline-block;
+      vertical-align: -4px;
+      flex-shrink: 0;
+    }
+
     .actions-stack {
       display: flex;
       flex-direction: column;
@@ -221,7 +273,6 @@
       flex-wrap: wrap;
     }
 
-    /* Messages */
     .error-box {
       border: 2px solid #b00020;
       background-color: #fff0f0;
@@ -236,7 +287,7 @@
     .info-box {
       border: 1px solid #333333;
       background-color: #f9f9f9;
-      padding: 10px;
+      padding: 8px 10px;
       border-radius: 6px;
       margin-bottom: 10px;
       font-size: 14px;
@@ -246,7 +297,6 @@
       display: none !important;
     }
 
-    /* Breakdown & History */
     .breakdown-item {
       border-top: 1px solid #dddddd;
       padding: 8px 0;
@@ -263,14 +313,6 @@
       margin-top: 2px;
     }
 
-    .history-item {
-      border: 1px solid #cccccc;
-      border-radius: 6px;
-      padding: 8px 10px;
-      margin-bottom: 8px;
-      font-size: 14px;
-    }
-
     .small-muted {
       font-size: 13px;
       color: #555555;
@@ -280,17 +322,26 @@
       border: 1px solid #888888;
       border-radius: 6px;
       padding: 8px 10px;
-      margin-top: 16px;
+      margin-top: 10px;
       background-color: #fafafa;
+    }
+
+    details.history-details {
+      border: 1px solid #cccccc;
+      background-color: #ffffff;
+      margin-top: 0;
+      margin-bottom: 8px;
     }
 
     summary {
       font-weight: bold;
-      font-size: 16px;
+      font-size: 15px;
       cursor: pointer;
       min-height: 36px;
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      gap: 6px;
     }
 
     .settings-group {
@@ -306,14 +357,80 @@
       margin-bottom: 6px;
       align-items: center;
     }
+
+    /* Audit Log */
+    .audit-list {
+      max-height: 320px;
+      overflow-y: auto;
+      border-top: 1px solid #dddddd;
+      margin-top: 8px;
+    }
+
+    .audit-item {
+      border-bottom: 1px solid #e5e5e5;
+      padding: 8px 2px;
+      font-size: 13px;
+    }
+
+    .audit-meta {
+      font-size: 12px;
+      color: #555555;
+      margin-bottom: 2px;
+    }
+
+    .audit-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 1px 5px;
+      border-radius: 3px;
+      border: 1px solid #666666;
+      background-color: #eeeeee;
+      color: #111111;
+      margin-right: 4px;
+    }
   </style>
 </head>
 <body>
 
-  <!-- Top Bar / Current Standings -->
+  <!-- Top Bar: Title, Acting As, Share & Sync -->
   <div class="box">
-    <h1>WhatsApp Points Scorer</h1>
-    <p id="roundBanner" style="font-weight:bold; font-size:15px;"></p>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+      <h1 style="margin:0;">WhatsApp Points Scorer</h1>
+      <span id="syncStatusPill" class="status-pill">Local Mode</span>
+    </div>
+
+    <div class="inline-row" style="margin-bottom:8px;">
+      <label for="selectActor" style="font-size:14px; font-weight:bold; white-space:nowrap;">Acting As:</label>
+      <select id="selectActor" style="flex:1; min-height:40px; padding:6px 8px;"></select>
+    </div>
+
+    <div class="inline-row">
+      <button type="button" id="btnCopyShareLink" class="small-btn" style="flex:1;">Copy Public Share Link</button>
+      <button type="button" id="btnToggleSyncBar" class="small-btn">Cloud Sync</button>
+    </div>
+    <div id="shareFeedback" class="small-muted" style="margin-top:4px;"></div>
+
+    <!-- Optional Live Cloud Sync Bar -->
+    <div id="syncBar" class="hidden" style="border-top:1px solid #dddddd; margin-top:8px; padding-top:8px;">
+      <label class="field-label" for="inputCloudUrl" style="margin-top:0;">Shared JSON DB URL (e.g. Firebase Realtime DB)</label>
+      <input type="url" id="inputCloudUrl" placeholder="https://your-project-default-rtdb.firebaseio.com">
+      <div class="inline-row" style="margin-top:6px;">
+        <button type="button" id="btnConnectCloud" class="small-btn" style="flex:1;">Save &amp; Sync</button>
+        <button type="button" id="btnPullCloud" class="small-btn">Sync Now</button>
+        <button type="button" id="btnDisconnectCloud" class="small-btn danger">Disconnect</button>
+      </div>
+      <div id="syncFeedback" class="small-muted" style="margin-top:4px;"></div>
+    </div>
+  </div>
+
+  <!-- Current Standings & Quick Edit -->
+  <div class="box">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+      <p id="roundBanner" style="font-weight:bold; font-size:15px; margin:0;"></p>
+      <button type="button" id="btnToggleQuickEdit" class="small-btn">Edit Names / Scores</button>
+    </div>
+
     <table aria-label="Current Standings">
       <thead>
         <tr>
@@ -323,6 +440,19 @@
       </thead>
       <tbody id="standingsBody"></tbody>
     </table>
+
+    <!-- Quick Edit Names / Scores Panel -->
+    <div id="quickEditPanel" class="hidden" style="border-top:1px solid #cccccc; margin-top:10px; padding-top:10px;">
+      <h3>Quick Edit Names &amp; Scores</h3>
+      <div id="quickEditList"></div>
+      <label class="field-label" for="quickEditReason">Reason / Note (logged publicly)</label>
+      <input type="text" id="quickEditReason" placeholder="e.g. Corrected typo or renamed player">
+      <div class="inline-row" style="margin-top:8px;">
+        <button type="button" id="btnSaveQuickEdit" class="primary" style="flex:1;">Save &amp; Log Changes</button>
+        <button type="button" id="btnCancelQuickEdit" class="small-btn">Close</button>
+      </div>
+      <div id="quickEditFeedback" class="small-muted" style="margin-top:4px;"></div>
+    </div>
   </div>
 
   <!-- Round Input Form -->
@@ -334,15 +464,15 @@
 
   <!-- Action Buttons -->
   <div class="actions-stack">
-    <button type="button" id="btnCalculateSave" class="primary">Calculate &amp; Save Round</button>
-    <button type="button" id="btnPreview" class="secondary">Preview Results</button>
+    <button type="button" id="btnCalculateSave" class="primary">Apply &amp; Save Round</button>
+    <button type="button" id="btnPreview" class="secondary">Preview Round</button>
   </div>
 
-  <!-- Preview Area (shown when Preview is clicked) -->
+  <!-- Preview Area -->
   <div id="previewContainer" class="box hidden">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
       <h3>Preview (Not Saved Yet)</h3>
-      <button type="button" id="btnClosePreview" style="min-height:36px; padding:4px 10px; font-size:14px;">Close</button>
+      <button type="button" id="btnClosePreview" class="small-btn">Close</button>
     </div>
     <div id="previewContent"></div>
   </div>
@@ -357,24 +487,34 @@
     </div>
   </div>
 
-  <!-- History Section -->
+  <!-- Public Round History (Expandable Full Breakdowns) -->
   <div class="box">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-      <h2 style="margin:0;">Round History</h2>
-      <button type="button" id="btnUndo" class="danger" style="min-height:40px; font-size:14px;">Undo Last Round</button>
+      <h2 style="margin:0;">Public Round History</h2>
+      <button type="button" id="btnUndo" class="danger small-btn">Undo Last Round</button>
     </div>
     <div id="undoFeedback" class="small-muted" style="margin-bottom:6px;"></div>
     <div id="historyList"></div>
   </div>
 
+  <!-- Always-Visible Public Audit & Debug Log -->
+  <div class="box">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+      <h2 style="margin:0;">Public Audit &amp; Debug Log</h2>
+      <span id="auditCount" class="small-muted"></span>
+    </div>
+    <p class="small-muted" style="margin-top:2px;">Every round, rename, score edit, Imp override, setting change, undo, and reset is logged publicly.</p>
+    <div id="auditLogList" class="audit-list"></div>
+  </div>
+
   <!-- Collapsible Settings & Management -->
   <details id="settingsDetails">
-    <summary>Settings, Edit Players &amp; Backup</summary>
+    <summary>Settings, Manage Players &amp; JSON Backup</summary>
 
     <!-- Game Settings -->
     <div class="settings-group">
       <h3>Game Settings</h3>
-      <label class="field-label" for="selectCurrentImp">Current Imp</label>
+      <label class="field-label" for="selectCurrentImp">Current Imp (Override)</label>
       <select id="selectCurrentImp"></select>
 
       <label class="field-label" for="selectMaxNumber">Max Number Range</label>
@@ -385,24 +525,26 @@
 
       <label class="field-label" for="selectImpMode">Imp Payout Mode</label>
       <select id="selectImpMode">
-        <option value="bonuses">Positive bonuses without penalties (Default)</option>
+        <option value="bonuses">Bonuses without penalties (Default)</option>
         <option value="net">Net positive round change only</option>
       </select>
     </div>
 
-    <!-- Edit Players & Scores -->
+    <!-- Manage Players (Add / Remove / Edit) -->
     <div class="settings-group">
-      <h3>Edit Players &amp; Scores (Imp Rotation Order)</h3>
+      <h3>Manage Players (Imp Rotation Order)</h3>
       <div id="editPlayersList"></div>
       <div class="inline-row" style="margin-top:8px;">
         <input type="text" id="newPlayerName" placeholder="New player name" style="flex:1;">
         <button type="button" id="btnAddPlayer">Add</button>
       </div>
+      <label class="field-label" for="settingsEditReason">Reason / Note for edits</label>
+      <input type="text" id="settingsEditReason" placeholder="Optional reason (logged publicly)">
       <button type="button" id="btnSavePlayers" class="primary" style="margin-top:8px;">Save Player Changes</button>
       <div id="playerEditFeedback" class="small-muted" style="margin-top:4px;"></div>
     </div>
 
-    <!-- Danger Zone: Reset Scores / Clear History (two-step inline confirmation) -->
+    <!-- Reset (Two-step inline confirmation) -->
     <div class="settings-group">
       <h3>Reset</h3>
       <div class="actions-stack">
@@ -428,74 +570,327 @@
     (function () {
       'use strict';
 
-      // Constants
-      const STORAGE_KEY = 'wa_points_game_state_v1';
+      // =========================================================================
+      // OPTIONAL LIVE CLOUD SYNC FOR GITHUB PAGES
+      // Paste your free Firebase Realtime Database URL below (e.g.
+      // "https://your-project-default-rtdb.firebaseio.com") if hosting on
+      // GitHub Pages and you want all players to auto-sync live without sharing links.
+      // Leave empty ("") for offline localStorage + zero-setup Share Link mode.
+      // =========================================================================
+      const DEFAULT_CLOUD_DB_URL = "";
+
+      const STORAGE_KEY = 'wa_points_game_state_v2';
+      const CLOUD_URL_KEY = 'wa_points_game_cloud_url_v2';
+      const ACTOR_KEY = 'wa_points_game_actor_v2';
+
       const BANK_EMOJIS = ['😶‍🌫️', '🎩', '💀', '🔥'];
       const RPS_EMOJIS = ['🪨', '📃', '✂️'];
       const ALL_EMOJIS = BANK_EMOJIS.concat(RPS_EMOJIS);
+
+      const EMOJI_LABELS = {
+        '😶‍🌫️': 'Clouds',
+        '🎩': 'Hat',
+        '💀': 'Skull',
+        '🔥': 'Fire',
+        '🪨': 'Rock',
+        '📃': 'Paper',
+        '✂️': 'Scissors'
+      };
+
+      // Custom crisp inline SVGs for all 7 emojis (100% reliable on Android & all browsers)
+      function getEmojiSvg(emoji, sizeClass) {
+        const cls = sizeClass || 'emoji-svg-lg';
+        switch (emoji) {
+          case '😶‍🌫️':
+            // WhatsApp-style Face in Clouds: warm yellow face with dark oval eyes,
+            // partially obscured by soft puffy white & light blue-grey clouds
+            return `<svg class="${cls}" viewBox="0 0 36 36" aria-label="Face in Clouds" role="img">
+              <defs>
+                <radialGradient id="waFaceGrad" cx="50%" cy="40%" r="55%">
+                  <stop offset="0%" stop-color="#FFE45E"/>
+                  <stop offset="75%" stop-color="#FFCA28"/>
+                  <stop offset="100%" stop-color="#F5A623"/>
+                </radialGradient>
+              </defs>
+              <!-- Yellow emoji face -->
+              <circle cx="18" cy="18" r="14" fill="url(#waFaceGrad)" stroke="#D98A12" stroke-width="0.7"/>
+              <!-- Dark oval eyes -->
+              <ellipse cx="13.2" cy="15.2" rx="1.9" ry="2.6" fill="#4A2E0B"/>
+              <ellipse cx="22.8" cy="15.2" rx="1.9" ry="2.6" fill="#4A2E0B"/>
+              <!-- Soft upper/side cloud wisps -->
+              <path d="M5 12 C3.5 9, 6.5 6, 10 6.8 C11.5 4.2, 16 4, 17.5 6.5 C19.5 5.5, 22.5 6.5, 22.5 8.8 C22.5 11, 19.5 11.8, 16 11.5 C12 11.8, 7 13.5, 5 12 Z" fill="#E8F1F8" opacity="0.92"/>
+              <path d="M23 9 C24.5 6.8, 28.5 6.8, 30.2 9.2 C32.5 9.8, 33.2 12.8, 31 14.5 C28.5 15.8, 24.5 14.2, 23 12 Z" fill="#FFFFFF" opacity="0.9"/>
+              <!-- Main lower puffy clouds covering mouth & lower cheeks -->
+              <path d="M4.5 23.5 C2 23.2, 1.5 19.2, 4.5 18.2 C5.2 15.8, 9 15.2, 11 17.2 C13.5 16.5, 16.2 18.2, 16.8 20 C19 18.2, 23 18.2, 24.8 20.2 C27 18.2, 31 18.8, 31.8 21.5 C34.5 22.2, 34.2 26.5, 31.2 27.2 C29.5 30.2, 24.5 30.8, 21.5 29 C18.8 31.2, 13.8 31, 11.5 28.8 C8 30, 4 27.5, 4.5 23.5 Z" fill="#DCE8F2"/>
+              <path d="M5.5 24.2 C3.2 23.8, 3 20.5, 5.8 19.6 C6.5 17.5, 9.8 17.2, 11.6 19 C14 18.4, 16.5 20, 17 21.6 C19.2 19.8, 22.8 19.8, 24.5 21.6 C26.6 19.8, 30 20.4, 30.6 22.8 C33 23.4, 32.8 27, 30.2 27.6 C28.6 30.2, 24 30.6, 21.4 29 C18.8 31, 14.2 30.8, 12 28.8 C8.8 29.8, 5.2 27.6, 5.5 24.2 Z" fill="#FFFFFF"/>
+            </svg>`;
+          case '🎩':
+            // Classic black top hat with curved brim and red ribbon band
+            return `<svg class="${cls}" viewBox="0 0 36 36" aria-label="Top Hat" role="img">
+              <ellipse cx="18" cy="27.5" rx="15" ry="4.2" fill="#1F2429"/>
+              <path d="M9 26.5 L11 8.5 C11 6.8, 25 6.8, 25 8.5 L27 26.5 Z" fill="#2B3137"/>
+              <ellipse cx="18" cy="8.5" rx="7" ry="2.2" fill="#3F474F"/>
+              <path d="M9.4 22.5 Q18 25 26.6 22.5 L27 26.2 Q18 28.8 9 26.2 Z" fill="#D92D20"/>
+              <ellipse cx="18" cy="27.5" rx="15" ry="4.2" fill="none" stroke="#111111" stroke-width="0.9"/>
+            </svg>`;
+          case '💀':
+            // White cartoon skull with dark oval eyes, triangular nose, and teeth notches
+            return `<svg class="${cls}" viewBox="0 0 36 36" aria-label="Skull" role="img">
+              <path d="M18 4 C10 4, 5.5 9.5, 5.5 16.2 C5.5 20.6, 7.8 23.8, 10.5 25.4 L10.5 30 C10.5 31.2, 11.5 32, 12.8 32 L23.2 32 C24.5 32, 25.5 31.2, 25.5 30 L25.5 25.4 C28.2 23.8, 30.5 20.6, 30.5 16.2 C30.5 9.5, 26 4, 18 4 Z" fill="#F8F9FA" stroke="#222222" stroke-width="1.6"/>
+              <ellipse cx="12.8" cy="17.5" rx="3.2" ry="3.8" fill="#1F2429"/>
+              <ellipse cx="23.2" cy="17.5" rx="3.2" ry="3.8" fill="#1F2429"/>
+              <path d="M18 20.5 L15.8 24.5 L20.2 24.5 Z" fill="#1F2429"/>
+              <line x1="14.5" y1="27.5" x2="14.5" y2="32" stroke="#222222" stroke-width="1.6"/>
+              <line x1="18" y1="27.5" x2="18" y2="32" stroke="#222222" stroke-width="1.6"/>
+              <line x1="21.5" y1="27.5" x2="21.5" y2="32" stroke="#222222" stroke-width="1.6"/>
+            </svg>`;
+          case '🔥':
+            // Layered red-orange outer flame with bright yellow inner core
+            return `<svg class="${cls}" viewBox="0 0 36 36" aria-label="Fire" role="img">
+              <path d="M18.5 3 C18.5 3, 27.5 10.5, 27.5 19.5 C27.5 26.8, 23 32.5, 17.5 32.5 C11.5 32.5, 7.5 27.5, 7.5 21.5 C7.5 16.2, 10.8 12.2, 12.5 10.5 C12.5 13.5, 14.2 14.8, 14.2 14.8 C14.2 14.8, 14.8 8.2, 18.5 3 Z" fill="#F04438" stroke="#B42318" stroke-width="0.9"/>
+              <path d="M18 11.5 C18 11.5, 23.8 16.5, 23.8 22.2 C23.8 27.2, 20.8 31, 17.5 31 C13.8 31, 11.2 27.8, 11.2 23.5 C11.2 19.8, 13.5 17.2, 14.8 16 C14.8 18, 15.8 19, 15.8 19 C15.8 19, 16 14.5, 18 11.5 Z" fill="#FF8A00"/>
+              <path d="M17.8 19.5 C17.8 19.5, 21 22.8, 21 26 C21 28.8, 19.4 30.8, 17.6 30.8 C15.6 30.8, 14.2 28.8, 14.2 26.2 C14.2 23.5, 16.5 21.2, 17.8 19.5 Z" fill="#FFE45E"/>
+            </svg>`;
+          case '🪨':
+            // Multi-faceted 3D grey boulder/stone with highlights & dark shadows
+            return `<svg class="${cls}" viewBox="0 0 36 36" aria-label="Rock" role="img">
+              <polygon points="7,26 4.5,17.5 10.5,9 20.5,6.5 29.5,11.5 32,20.5 27.5,29 14.5,30.5" fill="#7D8590" stroke="#2D333B" stroke-width="1.5" stroke-linejoin="round"/>
+              <polygon points="10.5,9 20.5,6.5 22.5,14.5 13,16" fill="#C4CBD4"/>
+              <polygon points="20.5,6.5 29.5,11.5 26,18 22.5,14.5" fill="#9AA3AE"/>
+              <polygon points="4.5,17.5 10.5,9 13,16 7,26" fill="#9099A4"/>
+              <polygon points="13,16 22.5,14.5 26,18 19.5,25.5 7,26" fill="#6E7681"/>
+              <polygon points="26,18 29.5,11.5 32,20.5 27.5,29 19.5,25.5" fill="#4D555E"/>
+              <polygon points="7,26 19.5,25.5 27.5,29 14.5,30.5" fill="#3B424A"/>
+            </svg>`;
+          case '📃':
+            // White page with curled bottom corner and horizontal grey lines
+            return `<svg class="${cls}" viewBox="0 0 36 36" aria-label="Paper" role="img">
+              <path d="M8 4.5 L26 4.5 C27.2 4.5, 28 5.3, 28 6.5 L28 25.5 L21.5 31.5 L8 31.5 C6.8 31.5, 6 30.7, 6 29.5 L6 6.5 C6 5.3, 6.8 4.5, 8 4.5 Z" fill="#FFFFFF" stroke="#333333" stroke-width="1.6" stroke-linejoin="round"/>
+              <path d="M21.5 31.5 L21.5 25.5 L28 25.5 Z" fill="#D5DBE1" stroke="#333333" stroke-width="1.3" stroke-linejoin="round"/>
+              <line x1="10" y1="10.5" x2="24" y2="10.5" stroke="#7A828C" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="10" y1="15.5" x2="24" y2="15.5" stroke="#7A828C" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="10" y1="20.5" x2="21" y2="20.5" stroke="#7A828C" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="10" y1="25.5" x2="17" y2="25.5" stroke="#7A828C" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>`;
+          case '✂️':
+            // Open silver blades with red finger handles
+            return `<svg class="${cls}" viewBox="0 0 36 36" aria-label="Scissors" role="img">
+              <path d="M16 17 L30 6.5 C31.2 5.8, 32 7.2, 30.8 8.5 L18.5 19.5 Z" fill="#C4CBD4" stroke="#333333" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M16 19 L30 29.5 C31.2 30.2, 32 28.8, 30.8 27.5 L18.5 16.5 Z" fill="#A6B0BC" stroke="#333333" stroke-width="1.3" stroke-linejoin="round"/>
+              <circle cx="17.5" cy="18" r="1.8" fill="#333333"/>
+              <circle cx="10" cy="11.5" r="5" fill="none" stroke="#D92D20" stroke-width="3.2"/>
+              <circle cx="10" cy="24.5" r="5" fill="none" stroke="#D92D20" stroke-width="3.2"/>
+              <line x1="13.8" y1="14.5" x2="17" y2="17.5" stroke="#D92D20" stroke-width="2.6" stroke-linecap="round"/>
+              <line x1="13.8" y1="21.5" x2="17" y2="18.5" stroke="#D92D20" stroke-width="2.6" stroke-linecap="round"/>
+            </svg>`;
+          default:
+            return esc(emoji || '');
+        }
+      }
 
       // Default initial state
       function createDefaultState() {
         return {
           players: [
-            { id: 'p1', name: 'Me', score: 0 },
-            { id: 'p2', name: 'Man 2', score: 0 },
-            { id: 'p3', name: 'Man 1', score: 0 },
-            { id: 'p4', name: 'Man 3', score: 0 }
+            { id: 'p1', name: 'Player 1', score: 0 },
+            { id: 'p2', name: 'Player 2', score: 0 },
+            { id: 'p3', name: 'Player 3', score: 0 },
+            { id: 'p4', name: 'Player 4', score: 0 }
           ],
           impIndex: 0,
           day: 1,
-          slot: '10:00', // '10:00' or '20:00'
+          slot: '10:00',
           roundNumber: 1,
           settings: {
             maxNumber: 99,
-            impPayoutMode: 'bonuses' // 'bonuses' | 'net'
+            impPayoutMode: 'bonuses'
           },
-          history: []
+          history: [],
+          auditLog: [],
+          updatedAt: Date.now()
         };
       }
 
-      // Application state & temporary round form inputs
-      let state = loadState();
-      let formInputs = {}; // keyed by player.id -> { absent: bool, number: string, rem: number|null, emoji: string|null }
+      // Application state
+      let state = createDefaultState();
+      let formInputs = {};
+      let currentActor = localStorage.getItem(ACTOR_KEY) || 'Player 1';
+      let cloudDbUrl = (localStorage.getItem(CLOUD_URL_KEY) || DEFAULT_CLOUD_DB_URL || '').trim();
       let confirmResetScores = false;
       let confirmClearHistory = false;
+      let syncIntervalId = null;
 
-      // Load state from localStorage safely
-      function loadState() {
+      // URL-safe Base64 UTF-8 encode/decode for #state= Share Links
+      function encodeStateToHash(obj) {
+        const json = JSON.stringify(obj);
+        const bytes = new TextEncoder().encode(json);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function decodeStateFromHash(str) {
+        const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const json = new TextDecoder().decode(bytes);
+        return JSON.parse(json);
+      }
+
+      function normalizeState(parsed) {
+        if (!parsed || !Array.isArray(parsed.players) || parsed.players.length === 0) {
+          return createDefaultState();
+        }
+        if (typeof parsed.impIndex !== 'number' || parsed.impIndex < 0 || parsed.impIndex >= parsed.players.length) {
+          parsed.impIndex = 0;
+        }
+        if (typeof parsed.day !== 'number' || parsed.day < 1) parsed.day = 1;
+        if (parsed.slot !== '10:00' && parsed.slot !== '20:00') parsed.slot = '10:00';
+        if (typeof parsed.roundNumber !== 'number' || parsed.roundNumber < 1) parsed.roundNumber = 1;
+        if (!parsed.settings) parsed.settings = { maxNumber: 99, impPayoutMode: 'bonuses' };
+        if (parsed.settings.maxNumber !== 99 && parsed.settings.maxNumber !== 999) parsed.settings.maxNumber = 99;
+        if (parsed.settings.impPayoutMode !== 'bonuses' && parsed.settings.impPayoutMode !== 'net') parsed.settings.impPayoutMode = 'bonuses';
+        if (!Array.isArray(parsed.history)) parsed.history = [];
+        if (!Array.isArray(parsed.auditLog)) parsed.auditLog = [];
+        if (typeof parsed.updatedAt !== 'number') parsed.updatedAt = Date.now();
+        return parsed;
+      }
+
+      function loadInitialState() {
+        // 1. Check URL hash (#state=...) first for GitHub Pages shared links
+        if (window.location.hash && window.location.hash.startsWith('#state=')) {
+          try {
+            const encoded = window.location.hash.slice('#state='.length);
+            const parsed = normalizeState(decodeStateFromHash(encoded));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+            return parsed;
+          } catch (e) {
+            // Fallback to localStorage if hash is malformed
+          }
+        }
+        // 2. Load from localStorage
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return createDefaultState();
-          const parsed = JSON.parse(raw);
-          if (!parsed || !Array.isArray(parsed.players) || parsed.players.length === 0) {
-            return createDefaultState();
-          }
-          // Ensure defaults for any missing fields
-          if (typeof parsed.impIndex !== 'number' || parsed.impIndex < 0 || parsed.impIndex >= parsed.players.length) {
-            parsed.impIndex = 0;
-          }
-          if (typeof parsed.day !== 'number' || parsed.day < 1) parsed.day = 1;
-          if (parsed.slot !== '10:00' && parsed.slot !== '20:00') parsed.slot = '10:00';
-          if (typeof parsed.roundNumber !== 'number' || parsed.roundNumber < 1) parsed.roundNumber = 1;
-          if (!parsed.settings) parsed.settings = { maxNumber: 99, impPayoutMode: 'bonuses' };
-          if (parsed.settings.maxNumber !== 99 && parsed.settings.maxNumber !== 999) parsed.settings.maxNumber = 99;
-          if (parsed.settings.impPayoutMode !== 'bonuses' && parsed.settings.impPayoutMode !== 'net') parsed.settings.impPayoutMode = 'bonuses';
-          if (!Array.isArray(parsed.history)) parsed.history = [];
-          return parsed;
+          return normalizeState(JSON.parse(raw));
         } catch (e) {
           return createDefaultState();
         }
       }
 
+      function getCloudJsonEndpoint(baseUrl) {
+        let u = (baseUrl || '').trim();
+        if (!u) return '';
+        u = u.replace(/\/+$/, '');
+        if (!u.endsWith('.json')) {
+          u = u + '/wa_points_game_public.json';
+        }
+        return u;
+      }
+
+      function updateSyncStatus(text) {
+        const pill = document.getElementById('syncStatusPill');
+        if (pill) pill.textContent = text;
+      }
+
+      async function pushStateToCloud() {
+        const endpoint = getCloudJsonEndpoint(cloudDbUrl);
+        if (!endpoint) return;
+        try {
+          updateSyncStatus('Syncing...');
+          const resp = await fetch(endpoint, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(state)
+          });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          updateSyncStatus('Cloud Synced');
+          const fb = document.getElementById('syncFeedback');
+          if (fb) fb.textContent = 'Synced to cloud at ' + new Date().toLocaleTimeString();
+        } catch (e) {
+          updateSyncStatus('Sync Error');
+          const fb = document.getElementById('syncFeedback');
+          if (fb) fb.textContent = 'Cloud push failed: ' + e.message;
+        }
+      }
+
+      async function pullStateFromCloud(silent) {
+        const endpoint = getCloudJsonEndpoint(cloudDbUrl);
+        if (!endpoint) return;
+        try {
+          if (!silent) updateSyncStatus('Pulling...');
+          const resp = await fetch(endpoint, { cache: 'no-store' });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const remote = await resp.json();
+          if (remote && Array.isArray(remote.players) && remote.players.length > 0) {
+            const norm = normalizeState(remote);
+            if (!state.updatedAt || norm.updatedAt > state.updatedAt) {
+              state = norm;
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              ensureFormInputs();
+              renderAll();
+            }
+          }
+          updateSyncStatus('Cloud Synced');
+          if (!silent) {
+            const fb = document.getElementById('syncFeedback');
+            if (fb) fb.textContent = 'Pulled latest cloud state at ' + new Date().toLocaleTimeString();
+          }
+        } catch (e) {
+          updateSyncStatus('Sync Error');
+          if (!silent) {
+            const fb = document.getElementById('syncFeedback');
+            if (fb) fb.textContent = 'Cloud pull failed: ' + e.message;
+          }
+        }
+      }
+
+      function startCloudPolling() {
+        if (syncIntervalId) {
+          clearInterval(syncIntervalId);
+          syncIntervalId = null;
+        }
+        if (cloudDbUrl) {
+          updateSyncStatus('Cloud Active');
+          pullStateFromCloud(true);
+          syncIntervalId = setInterval(() => pullStateFromCloud(true), 12000);
+        } else {
+          updateSyncStatus('Local Mode');
+        }
+      }
+
       function saveState() {
+        state.updatedAt = Date.now();
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {
           showError('Could not save to localStorage (storage may be full or restricted).');
         }
+        if (cloudDbUrl) {
+          pushStateToCloud();
+        }
       }
 
-      // Initialize or sync formInputs with current players
+      // Public Audit Log helper
+      function logAudit(action, summary, reason) {
+        const now = new Date();
+        const ts = now.toLocaleString(undefined, {
+          month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+        state.auditLog.unshift({
+          ts: ts,
+          actor: currentActor || 'Admin/Guest',
+          action: action,
+          summary: summary,
+          reason: (reason || '').trim()
+        });
+        // Keep log reasonable in size (up to 250 entries)
+        if (state.auditLog.length > 250) {
+          state.auditLog.length = 250;
+        }
+      }
+
       function resetFormInputs() {
         formInputs = {};
         state.players.forEach(p => {
@@ -511,7 +906,6 @@
         });
       }
 
-      // Helper: escape HTML
       function esc(str) {
         return String(str)
           .replace(/&/g, '&amp;')
@@ -520,12 +914,10 @@
           .replace(/"/g, '&quot;');
       }
 
-      // Helper: format signed delta
       function fmtDelta(n) {
         return n >= 0 ? '+' + n : String(n);
       }
 
-      // Helper: show/hide inline error
       function showError(msg) {
         const box = document.getElementById('errorBox');
         if (!msg) {
@@ -537,13 +929,35 @@
         }
       }
 
-      // Core Scoring Engine (strictly follows all game rules)
+      // Copy text to clipboard using execCommand fallback (works in iframes & Android)
+      function copyTextToClipboard(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (e) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      // =========================================================================
+      // CORE SCORING ENGINE
+      // =========================================================================
       function calculateRound() {
         const maxNum = state.settings.maxNumber;
         const impMode = state.settings.impPayoutMode;
         const impPlayer = state.players[state.impIndex];
 
-        // 1. Validate inputs
         const errors = [];
         const entries = state.players.map((p, idx) => {
           const inp = formInputs[p.id] || { absent: false, number: '', rem: null, emoji: null };
@@ -551,14 +965,8 @@
 
           if (inp.absent) {
             return {
-              id: p.id,
-              name: p.name,
-              preScore: p.score,
-              isImp: isImp,
-              absent: true,
-              number: null,
-              rem: null,
-              emoji: null
+              id: p.id, name: p.name, preScore: p.score, isImp: isImp,
+              absent: true, number: null, rem: null, emoji: null
             };
           }
 
@@ -575,14 +983,8 @@
           }
 
           return {
-            id: p.id,
-            name: p.name,
-            preScore: p.score,
-            isImp: isImp,
-            absent: false,
-            number: num,
-            rem: inp.rem,
-            emoji: inp.emoji
+            id: p.id, name: p.name, preScore: p.score, isImp: isImp,
+            absent: false, number: num, rem: inp.rem, emoji: inp.emoji
           };
         });
 
@@ -590,37 +992,21 @@
           return { error: errors.join(' ') };
         }
 
-        // 2. Active players & stats
         const active = entries.filter(e => !e.absent);
         const N = active.length;
         const S = active.reduce((acc, e) => acc + e.number, 0);
         const R = N > 0 ? ((S % 3) + 3) % 3 : 0;
         const A = N > 0 ? Math.ceil(S / N) : 0;
 
-        // Prepare per-player calculation records
         const records = entries.map(e => ({
-          id: e.id,
-          name: e.name,
-          isImp: e.isImp,
-          absent: e.absent,
-          number: e.number,
-          rem: e.rem,
-          emoji: e.emoji,
-          preScore: e.preScore,
-          penalties: 0,
-          hasHalving: false,
-          bonuses: 0,
-          afterPen: e.preScore,
-          afterHalf: e.preScore,
-          finalScore: e.preScore,
-          delta: 0,
-          reasons: []
+          id: e.id, name: e.name, isImp: e.isImp, absent: e.absent,
+          number: e.number, rem: e.rem, emoji: e.emoji, preScore: e.preScore,
+          dist: null, penalties: 0, hasHalving: false, bonuses: 0,
+          afterPen: e.preScore, afterHalf: e.preScore, finalScore: e.preScore,
+          delta: 0, reasons: []
         }));
 
-        const recById = {};
-        records.forEach(r => { recById[r.id] = r; });
-
-        // Handle absent players
+        // Absent players
         records.forEach(r => {
           if (r.absent) {
             r.penalties = 10;
@@ -635,7 +1021,7 @@
         const activeRecs = records.filter(r => !r.absent);
 
         if (N > 0) {
-          // 3A. Remainder scoring
+          // 1. Remainder
           activeRecs.forEach(r => {
             if (r.rem === R) {
               if (!r.isImp) {
@@ -647,7 +1033,7 @@
             }
           });
 
-          // 3B. Average distance scoring (includes Imp in distance comparison)
+          // 2. Average distance (includes Imp)
           let minDist = Infinity;
           activeRecs.forEach(r => {
             r.dist = Math.abs(r.number - A);
@@ -659,7 +1045,7 @@
             const winner = closestPlayers[0];
             if (!winner.isImp) {
               winner.bonuses += A;
-              winner.reasons.push(`Closest to avg ${A} (+${A})`);
+              winner.reasons.push(`Closest to avg ${A} (dist ${winner.dist}, +${A})`);
             } else {
               winner.reasons.push(`Closest to avg ${A} (Imp: nobody wins +${A})`);
             }
@@ -668,13 +1054,12 @@
             if (nonImpClosest.length >= 2) {
               nonImpClosest.forEach(r => {
                 r.penalties += 1000;
-                r.reasons.push(`Avg tie (-1000)`);
+                r.reasons.push(`Avg tie at dist ${r.dist} (-1000)`);
               });
               closestPlayers.filter(r => r.isImp).forEach(r => {
-                r.reasons.push(`Avg tie (Imp immune)`);
+                r.reasons.push(`Avg tie at dist ${r.dist} (Imp immune)`);
               });
             } else if (nonImpClosest.length === 1) {
-              // 1 Imp and 1 non-Imp tied for closest
               nonImpClosest[0].reasons.push(`Tied with Imp for closest to avg ${A} (no +${A}, no penalty)`);
               closestPlayers.filter(r => r.isImp).forEach(r => {
                 r.reasons.push(`Tied for closest to avg ${A} (Imp)`);
@@ -682,13 +1067,11 @@
             }
           }
 
-          // 3C. Emojis — Bank of 4
+          // 3. Bank of 4
           const bankCounts = {};
           BANK_EMOJIS.forEach(em => { bankCounts[em] = []; });
           activeRecs.forEach(r => {
-            if (BANK_EMOJIS.includes(r.emoji)) {
-              bankCounts[r.emoji].push(r);
-            }
+            if (BANK_EMOJIS.includes(r.emoji)) bankCounts[r.emoji].push(r);
           });
 
           BANK_EMOJIS.forEach(em => {
@@ -697,23 +1080,23 @@
               const solo = group[0];
               if (!solo.isImp) {
                 solo.bonuses += 500;
-                solo.reasons.push(`Solo Bank ${em} (+500)`);
+                solo.reasons.push(`Solo Bank ${EMOJI_LABELS[em]} (+500)`);
               } else {
-                solo.reasons.push(`Solo Bank ${em} (Imp: no direct gain)`);
+                solo.reasons.push(`Solo Bank ${EMOJI_LABELS[em]} (Imp: no direct gain)`);
               }
             } else if (group.length >= 2) {
               group.forEach(r => {
                 if (!r.isImp) {
                   r.hasHalving = true;
-                  r.reasons.push(`Bank collision ${em} (/2)`);
+                  r.reasons.push(`Bank collision ${EMOJI_LABELS[em]} (/2)`);
                 } else {
-                  r.reasons.push(`Bank collision ${em} (Imp immune)`);
+                  r.reasons.push(`Bank collision ${EMOJI_LABELS[em]} (Imp immune)`);
                 }
               });
             }
           });
 
-          // 3D. Emojis — RPS
+          // 4. RPS
           const rpsPlayers = activeRecs.filter(r => RPS_EMOJIS.includes(r.emoji));
           const presentSymbols = new Set(rpsPlayers.map(r => r.emoji));
 
@@ -721,24 +1104,22 @@
             rpsPlayers.forEach(r => {
               if (!r.isImp) {
                 r.penalties += 500;
-                r.reasons.push(`RPS triangle (-500)`);
+                r.reasons.push('RPS triangle (-500)');
               } else {
-                r.reasons.push(`RPS triangle (Imp immune)`);
+                r.reasons.push('RPS triangle (Imp immune)');
               }
             });
           } else if (presentSymbols.size === 1) {
             rpsPlayers.forEach(r => {
               if (!r.isImp) {
                 r.bonuses += 500;
-                r.reasons.push(`RPS single symbol ${r.emoji} (+500)`);
+                r.reasons.push(`RPS single ${EMOJI_LABELS[r.emoji]} (+500)`);
               } else {
-                r.reasons.push(`RPS single symbol ${r.emoji} (Imp: no direct gain)`);
+                r.reasons.push(`RPS single ${EMOJI_LABELS[r.emoji]} (Imp: no direct gain)`);
               }
             });
           } else if (presentSymbols.size === 2) {
-            const syms = Array.from(presentSymbols);
             let winSym, loseSym;
-            // Rock > Scissors > Paper > Rock
             if (presentSymbols.has('🪨') && presentSymbols.has('✂️')) {
               winSym = '🪨'; loseSym = '✂️';
             } else if (presentSymbols.has('✂️') && presentSymbols.has('📃')) {
@@ -755,36 +1136,33 @@
             winners.forEach(r => {
               if (!r.isImp) {
                 r.bonuses += totalLoserPre;
-                r.reasons.push(`RPS win ${winSym}>${loseSym} (+${totalLoserPre})`);
+                r.reasons.push(`RPS win ${EMOJI_LABELS[winSym]}>${EMOJI_LABELS[loseSym]} (+${totalLoserPre})`);
               } else {
-                r.reasons.push(`RPS win ${winSym}>${loseSym} (Imp: no direct gain)`);
+                r.reasons.push(`RPS win ${EMOJI_LABELS[winSym]}>${EMOJI_LABELS[loseSym]} (Imp: no direct gain)`);
               }
             });
 
             losers.forEach(r => {
               if (!r.isImp) {
                 r.penalties += totalWinnerPre;
-                r.reasons.push(`RPS loss ${loseSym}<${winSym} (-${totalWinnerPre})`);
+                r.reasons.push(`RPS loss ${EMOJI_LABELS[loseSym]}<${EMOJI_LABELS[winSym]} (-${totalWinnerPre})`);
               } else {
-                r.reasons.push(`RPS loss ${loseSym}<${winSym} (Imp immune)`);
+                r.reasons.push(`RPS loss ${EMOJI_LABELS[loseSym]}<${EMOJI_LABELS[winSym]} (Imp immune)`);
               }
             });
           }
 
-          // 4. Apply Order of Operations for Non-Imp active players
-          // Optimal order: penalties (floored at 0) -> halving (ceil) -> bonuses
+          // 5. Optimal Order of Operations for active non-Imp players
           const activeNonImp = activeRecs.filter(r => !r.isImp);
           activeNonImp.forEach(r => {
             r.afterPen = Math.max(0, r.preScore - r.penalties);
             r.afterHalf = r.hasHalving ? Math.ceil(r.afterPen / 2) : r.afterPen;
             r.finalScore = r.afterHalf + r.bonuses;
             r.delta = r.finalScore - r.preScore;
-            if (r.reasons.length === 0) {
-              r.reasons.push('No bonuses or penalties');
-            }
+            if (r.reasons.length === 0) r.reasons.push('No bonuses or penalties');
           });
 
-          // 5. Imp Passive Payout (when Imp is active)
+          // 6. Active Imp Passive Payout
           const activeImp = activeRecs.find(r => r.isImp);
           if (activeImp) {
             const K = activeNonImp.length;
@@ -793,14 +1171,14 @@
               if (impMode === 'bonuses') {
                 const totalBonuses = activeNonImp.reduce((acc, r) => acc + r.bonuses, 0);
                 impGain = Math.ceil(totalBonuses / K);
-                activeImp.reasons.push(`Imp passive payout: ceil(${totalBonuses}/${K}) = +${impGain}`);
+                activeImp.reasons.push(`Imp payout (bonuses): ceil(${totalBonuses}/${K}) = +${impGain}`);
               } else {
                 const totalNetPos = activeNonImp.reduce((acc, r) => acc + Math.max(0, r.finalScore - r.preScore), 0);
                 impGain = Math.ceil(totalNetPos / K);
-                activeImp.reasons.push(`Imp net-pos payout: ceil(${totalNetPos}/${K}) = +${impGain}`);
+                activeImp.reasons.push(`Imp payout (net+): ceil(${totalNetPos}/${K}) = +${impGain}`);
               }
             } else {
-              activeImp.reasons.push('Imp passive payout: +0 (no active non-Imp players)');
+              activeImp.reasons.push('Imp payout: +0 (no active non-Imp players)');
             }
             activeImp.bonuses = impGain;
             activeImp.afterPen = activeImp.preScore;
@@ -811,8 +1189,6 @@
         }
 
         const nextImpIndex = (state.impIndex + 1) % state.players.length;
-        const nextImpName = state.players[nextImpIndex].name;
-
         return {
           error: null,
           roundNumber: state.roundNumber,
@@ -820,28 +1196,24 @@
           slot: state.slot,
           label: `Day ${state.day} - ${state.slot} (Round ${state.roundNumber})`,
           impName: impPlayer ? impPlayer.name : '',
-          nextImpName: nextImpName,
-          N: N,
-          S: S,
-          R: R,
-          A: A,
-          impMode: impMode,
+          nextImpName: state.players[nextImpIndex].name,
+          N: N, S: S, R: R, A: A, impMode: impMode,
           records: records
         };
       }
 
-      // Render breakdown HTML (used for both Preview and Last Saved Round)
+      // Build HTML Breakdown with Inline SVG Emojis
       function buildBreakdownHtml(res) {
         let html = `<div class="info-box">
           <strong>${esc(res.label)}</strong><br>
-          Active (N): <strong>${res.N}</strong> | Sum (S): <strong>${res.S}</strong> | S mod 3: <strong>${res.R}</strong> | Avg (A): <strong>${res.A}</strong>
+          Active (N): <strong>${res.N}</strong> | Sum (S): <strong>${res.S}</strong> | S%3: <strong>${res.R}</strong> | Avg (A): <strong>${res.A}</strong>
         </div>`;
 
         res.records.forEach(r => {
           const impBadge = r.isImp ? '<span class="imp-tag">IMP</span>' : '';
-          const choiceText = r.absent
+          const choiceHtml = r.absent
             ? 'Absent'
-            : `Num: ${r.number} | Rem: ${r.rem} | ${r.emoji}`;
+            : `Num: ${r.number} (dist ${r.dist !== null ? r.dist : '-'}) | Rem: ${r.rem} | ${getEmojiSvg(r.emoji, 'emoji-svg-sm')}`;
 
           let mathFlow = `${r.preScore}`;
           if (r.absent) {
@@ -856,7 +1228,7 @@
           }
 
           html += `<div class="breakdown-item">
-            <div><strong>${esc(r.name)}</strong>${impBadge} (${fmtDelta(r.delta)}) <span class="small-muted">[${choiceText}]</span></div>
+            <div><strong>${esc(r.name)}</strong>${impBadge} (${fmtDelta(r.delta)}) <span class="small-muted">[${choiceHtml}]</span></div>
             <div>${mathFlow}</div>
             <div class="reasons">${r.reasons.map(esc).join(' &bull; ')}</div>
           </div>`;
@@ -865,7 +1237,7 @@
         return html;
       }
 
-      // Build plain-text WhatsApp summary
+      // Build plain-text WhatsApp summary using real Unicode emojis
       function buildWhatsAppSummary(res) {
         const lines = [];
         lines.push(`📊 *${res.label}*`);
@@ -890,35 +1262,30 @@
         return lines.join('\n');
       }
 
-      // Copy text to clipboard using execCommand fallback (works in iframes & Android)
-      function copyTextToClipboard(text) {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.top = '-9999px';
-        ta.style.left = '-9999px';
-        document.body.appendChild(ta);
-        ta.select();
-        ta.setSelectionRange(0, text.length);
-        let ok = false;
-        try {
-          ok = document.execCommand('copy');
-        } catch (e) {
-          ok = false;
-        }
-        document.body.removeChild(ta);
-        return ok;
-      }
-
-      // Render entire UI
+      // =========================================================================
+      // RENDERING
+      // =========================================================================
       function renderAll() {
         ensureFormInputs();
+        renderActorSelect();
         renderStandings();
+        renderQuickEditList();
         renderPlayerInputs();
         renderLastRound();
         renderHistory();
+        renderAuditLog();
         renderSettings();
+      }
+
+      function renderActorSelect() {
+        const sel = document.getElementById('selectActor');
+        const options = state.players.map(p => p.name).concat(['Admin/Guest']);
+        if (!options.includes(currentActor)) {
+          currentActor = options[0] || 'Admin/Guest';
+        }
+        sel.innerHTML = options.map(name =>
+          `<option value="${esc(name)}" ${name === currentActor ? 'selected' : ''}>${esc(name)}</option>`
+        ).join('');
       }
 
       function renderStandings() {
@@ -934,6 +1301,16 @@
             <td class="num-col"><strong>${p.score}</strong></td>
           </tr>`;
         }).join('');
+      }
+
+      function renderQuickEditList() {
+        const list = document.getElementById('quickEditList');
+        list.innerHTML = state.players.map((p, idx) => `
+          <div class="inline-row" style="margin-bottom:6px;" data-qe-idx="${idx}">
+            <input type="text" class="qe-name" value="${esc(p.name)}" aria-label="Player name" style="flex:1;">
+            <input type="number" class="qe-score" inputmode="numeric" min="0" value="${p.score}" aria-label="Player score" style="width:96px;">
+          </div>
+        `).join('');
       }
 
       function renderPlayerInputs() {
@@ -952,12 +1329,18 @@
 
           const bankButtons = BANK_EMOJIS.map(em => {
             const cls = inp.emoji === em ? 'selected' : '';
-            return `<button type="button" class="${cls}" data-action="emoji" data-pid="${esc(p.id)}" data-val="${em}">${em}</button>`;
+            return `<button type="button" class="${cls}" data-action="emoji" data-pid="${esc(p.id)}" data-val="${em}">
+              ${getEmojiSvg(em, 'emoji-svg-lg')}
+              <span class="emoji-btn-label">${EMOJI_LABELS[em]}</span>
+            </button>`;
           }).join('');
 
           const rpsButtons = RPS_EMOJIS.map(em => {
             const cls = inp.emoji === em ? 'selected' : '';
-            return `<button type="button" class="${cls}" data-action="emoji" data-pid="${esc(p.id)}" data-val="${em}">${em}</button>`;
+            return `<button type="button" class="${cls}" data-action="emoji" data-pid="${esc(p.id)}" data-val="${em}">
+              ${getEmojiSvg(em, 'emoji-svg-lg')}
+              <span class="emoji-btn-label">${EMOJI_LABELS[em]}</span>
+            </button>`;
           }).join('');
 
           return `<div class="player-card ${inp.absent ? 'is-absent' : ''}" data-card-pid="${esc(p.id)}">
@@ -995,15 +1378,13 @@
           content.innerHTML = '';
           return;
         }
-        const latest = state.history[0];
-        content.innerHTML = buildBreakdownHtml(latest.result);
+        content.innerHTML = buildBreakdownHtml(state.history[0].result);
         container.classList.remove('hidden');
       }
 
       function renderHistory() {
         const list = document.getElementById('historyList');
-        const btnUndo = document.getElementById('btnUndo');
-        btnUndo.disabled = state.history.length === 0;
+        document.getElementById('btnUndo').disabled = state.history.length === 0;
 
         if (state.history.length === 0) {
           list.innerHTML = '<p class="small-muted">No rounds saved yet.</p>';
@@ -1012,30 +1393,50 @@
 
         list.innerHTML = state.history.map(item => {
           const res = item.result;
-          const changes = res.records.map(r => {
-            const tag = r.isImp ? '[IMP] ' : '';
-            return `${tag}${esc(r.name)}: ${r.preScore}&rarr;<strong>${r.finalScore}</strong> (${fmtDelta(r.delta)})`;
-          }).join(' | ');
-
-          return `<div class="history-item">
-            <div><strong>${esc(res.label)}</strong> &mdash; S=${res.S}, A=${res.A}</div>
-            <div class="small-muted" style="margin-top:4px;">${changes}</div>
-          </div>`;
+          const brief = res.records.map(r => `${esc(r.name)}: ${r.finalScore} (${fmtDelta(r.delta)})`).join(' | ');
+          return `<details class="history-details">
+            <summary>
+              <span>${esc(res.label)}</span>
+              <span class="small-muted">S=${res.S}, A=${res.A}</span>
+            </summary>
+            <div class="small-muted" style="margin-bottom:6px;">${brief}</div>
+            ${buildBreakdownHtml(res)}
+          </details>`;
         }).join('');
       }
 
+      function renderAuditLog() {
+        const list = document.getElementById('auditLogList');
+        const countEl = document.getElementById('auditCount');
+        countEl.textContent = `${state.auditLog.length} entries`;
+
+        if (state.auditLog.length === 0) {
+          list.innerHTML = '<p class="small-muted" style="padding:8px 0;">No public activity logged yet.</p>';
+          return;
+        }
+
+        list.innerHTML = state.auditLog.map(entry => `
+          <div class="audit-item">
+            <div class="audit-meta">
+              <span class="audit-tag">${esc(entry.action)}</span>
+              <strong>${esc(entry.actor)}</strong> &bull; ${esc(entry.ts)}
+            </div>
+            <div>${esc(entry.summary)}</div>
+            ${entry.reason ? `<div class="small-muted">Reason: ${esc(entry.reason)}</div>` : ''}
+          </div>
+        `).join('');
+      }
+
       function renderSettings() {
-        // Imp selector
         const selImp = document.getElementById('selectCurrentImp');
         selImp.innerHTML = state.players.map((p, idx) =>
           `<option value="${idx}" ${idx === state.impIndex ? 'selected' : ''}>${esc(p.name)}</option>`
         ).join('');
 
-        // Max number & Imp mode
         document.getElementById('selectMaxNumber').value = String(state.settings.maxNumber);
         document.getElementById('selectImpMode').value = state.settings.impPayoutMode;
+        document.getElementById('inputCloudUrl').value = cloudDbUrl;
 
-        // Editable player list
         const editList = document.getElementById('editPlayersList');
         editList.innerHTML = state.players.map((p, idx) => `
           <div class="edit-player-row" data-edit-idx="${idx}">
@@ -1046,7 +1447,121 @@
         `).join('');
       }
 
-      // Event Delegation for Player Input Form
+      // =========================================================================
+      // EVENT LISTENERS
+      // =========================================================================
+
+      // Acting As selector
+      document.getElementById('selectActor').addEventListener('change', function (e) {
+        currentActor = e.target.value;
+        localStorage.setItem(ACTOR_KEY, currentActor);
+      });
+
+      // Zero-setup Public Share Link
+      document.getElementById('btnCopyShareLink').addEventListener('click', function () {
+        try {
+          const encoded = encodeStateToHash(state);
+          const base = window.location.href.split('#')[0];
+          const shareUrl = base + '#state=' + encoded;
+          const ok = copyTextToClipboard(shareUrl);
+          document.getElementById('shareFeedback').textContent = ok
+            ? 'Public share link copied! Anyone opening it sees the exact same scores, history & audit log.'
+            : 'Could not copy automatically. Link length: ' + shareUrl.length + ' chars.';
+        } catch (e) {
+          document.getElementById('shareFeedback').textContent = 'Error creating share link.';
+        }
+      });
+
+      // Cloud Sync Bar Toggle & Actions
+      document.getElementById('btnToggleSyncBar').addEventListener('click', function () {
+        document.getElementById('syncBar').classList.toggle('hidden');
+      });
+
+      document.getElementById('btnConnectCloud').addEventListener('click', function () {
+        const val = document.getElementById('inputCloudUrl').value.trim();
+        cloudDbUrl = val;
+        localStorage.setItem(CLOUD_URL_KEY, cloudDbUrl);
+        if (cloudDbUrl) {
+          startCloudPolling();
+          pushStateToCloud();
+        } else {
+          startCloudPolling();
+          document.getElementById('syncFeedback').textContent = 'Switched to Local Mode.';
+        }
+      });
+
+      document.getElementById('btnPullCloud').addEventListener('click', function () {
+        if (!cloudDbUrl) {
+          document.getElementById('syncFeedback').textContent = 'Enter a JSON DB URL first.';
+          return;
+        }
+        pullStateFromCloud(false);
+      });
+
+      document.getElementById('btnDisconnectCloud').addEventListener('click', function () {
+        cloudDbUrl = '';
+        localStorage.removeItem(CLOUD_URL_KEY);
+        document.getElementById('inputCloudUrl').value = '';
+        startCloudPolling();
+        document.getElementById('syncFeedback').textContent = 'Disconnected from cloud. Using Local Mode.';
+      });
+
+      // Quick Edit Names & Scores
+      document.getElementById('btnToggleQuickEdit').addEventListener('click', function () {
+        document.getElementById('quickEditPanel').classList.toggle('hidden');
+        document.getElementById('quickEditFeedback').textContent = '';
+      });
+
+      document.getElementById('btnCancelQuickEdit').addEventListener('click', function () {
+        document.getElementById('quickEditPanel').classList.add('hidden');
+      });
+
+      function applyPlayerEdits(rowSelector, nameSelector, scoreSelector, reasonInputId, feedbackId) {
+        const rows = document.querySelectorAll(rowSelector);
+        const reason = document.getElementById(reasonInputId).value.trim();
+        const changes = [];
+
+        rows.forEach((row, idx) => {
+          const p = state.players[idx];
+          if (!p) return;
+          const newName = row.querySelector(nameSelector).value.trim();
+          const parsedScore = parseInt(row.querySelector(scoreSelector).value, 10);
+          const newScore = isNaN(parsedScore) || parsedScore < 0 ? 0 : parsedScore;
+
+          if (newName && newName !== p.name) {
+            const oldName = p.name;
+            p.name = newName;
+            if (currentActor === oldName) {
+              currentActor = newName;
+              localStorage.setItem(ACTOR_KEY, currentActor);
+            }
+            changes.push(`Renamed ${oldName} -> ${newName}`);
+            logAudit('RENAME', `${oldName} -> ${newName}`, reason);
+          }
+
+          if (newScore !== p.score) {
+            const oldScore = p.score;
+            p.score = newScore;
+            changes.push(`${p.name} score: ${oldScore} -> ${newScore} (${fmtDelta(newScore - oldScore)})`);
+            logAudit('SCORE EDIT', `${p.name} score: ${oldScore} -> ${newScore} (${fmtDelta(newScore - oldScore)})`, reason);
+          }
+        });
+
+        if (changes.length > 0) {
+          document.getElementById(reasonInputId).value = '';
+          saveState();
+          renderAll();
+          document.getElementById(feedbackId).textContent = 'Saved & logged: ' + changes.join('; ');
+        } else {
+          document.getElementById(feedbackId).textContent = 'No changes detected.';
+        }
+      }
+
+      document.getElementById('btnSaveQuickEdit').addEventListener('click', function () {
+        applyPlayerEdits('#quickEditList [data-qe-idx]', '.qe-name', '.qe-score', 'quickEditReason', 'quickEditFeedback');
+      });
+
+      // Player Input Form Delegation
       document.getElementById('playerInputsContainer').addEventListener('click', function (e) {
         const btn = e.target.closest('button[data-action]');
         if (!btn) return;
@@ -1055,25 +1570,21 @@
         const val = btn.getAttribute('data-val');
         if (!formInputs[pid]) return;
 
-        if (action === 'rem') {
-          formInputs[pid].rem = Number(val);
-        } else if (action === 'emoji') {
-          formInputs[pid].emoji = val;
-        }
+        if (action === 'rem') formInputs[pid].rem = Number(val);
+        else if (action === 'emoji') formInputs[pid].emoji = val;
         showError('');
         renderPlayerInputs();
       });
 
       document.getElementById('playerInputsContainer').addEventListener('change', function (e) {
         const el = e.target;
-        const action = el.getAttribute('data-action');
-        const pid = el.getAttribute('data-pid');
-        if (!pid || !formInputs[pid]) return;
-
-        if (action === 'absent') {
-          formInputs[pid].absent = el.checked;
-          showError('');
-          renderPlayerInputs();
+        if (el.getAttribute('data-action') === 'absent') {
+          const pid = el.getAttribute('data-pid');
+          if (formInputs[pid]) {
+            formInputs[pid].absent = el.checked;
+            showError('');
+            renderPlayerInputs();
+          }
         }
       });
 
@@ -1081,14 +1592,12 @@
         const el = e.target;
         if (el.getAttribute('data-action') === 'number') {
           const pid = el.getAttribute('data-pid');
-          if (formInputs[pid]) {
-            formInputs[pid].number = el.value;
-          }
+          if (formInputs[pid]) formInputs[pid].number = el.value;
           showError('');
         }
       });
 
-      // Preview Results
+      // Preview Round
       document.getElementById('btnPreview').addEventListener('click', function () {
         const res = calculateRound();
         if (res.error) {
@@ -1104,7 +1613,7 @@
         document.getElementById('previewContainer').classList.add('hidden');
       });
 
-      // Calculate & Save Round
+      // Apply & Save Round
       document.getElementById('btnCalculateSave').addEventListener('click', function () {
         const res = calculateRound();
         if (res.error) {
@@ -1113,7 +1622,6 @@
         }
         showError('');
 
-        // Snapshot previous state for Undo
         const snapshot = {
           players: state.players.map(p => ({ id: p.id, name: p.name, score: p.score })),
           impIndex: state.impIndex,
@@ -1122,16 +1630,12 @@
           roundNumber: state.roundNumber
         };
 
-        // Apply new scores
         res.records.forEach(r => {
           const p = state.players.find(pl => pl.id === r.id);
           if (p) p.score = r.finalScore;
         });
 
-        // Advance Imp rotation
         state.impIndex = (state.impIndex + 1) % state.players.length;
-
-        // Advance Day & Slot
         if (state.slot === '10:00') {
           state.slot = '20:00';
         } else {
@@ -1140,13 +1644,11 @@
         }
         state.roundNumber += 1;
 
-        // Push to history (newest first)
-        state.history.unshift({
-          snapshot: snapshot,
-          result: res
-        });
+        state.history.unshift({ snapshot: snapshot, result: res });
 
-        // Clear preview, reset form inputs, save & render
+        const changeSummary = res.records.map(r => `${r.name}: ${r.preScore}->${r.finalScore} (${fmtDelta(r.delta)})`).join(', ');
+        logAudit('ROUND', `${res.label} | Imp: ${res.impName} | S=${res.S}, A=${res.A} | ${changeSummary}`, '');
+
         document.getElementById('previewContainer').classList.add('hidden');
         document.getElementById('copyFeedback').textContent = '';
         document.getElementById('undoFeedback').textContent = '';
@@ -1162,7 +1664,7 @@
         const ok = copyTextToClipboard(summary);
         document.getElementById('copyFeedback').textContent = ok
           ? 'Copied WhatsApp summary to clipboard!'
-          : 'Copy failed. You can select and copy from the breakdown above.';
+          : 'Copy failed. Select and copy from the breakdown above.';
       });
 
       // Undo Last Round
@@ -1176,6 +1678,7 @@
         state.slot = snap.slot;
         state.roundNumber = snap.roundNumber;
 
+        logAudit('UNDO', `Undid ${last.result.label} and restored prior scores/Imp.`, '');
         resetFormInputs();
         saveState();
         renderAll();
@@ -1184,24 +1687,39 @@
 
       // Settings Handlers
       document.getElementById('selectCurrentImp').addEventListener('change', function (e) {
+        const oldImp = state.players[state.impIndex] ? state.players[state.impIndex].name : '-';
         state.impIndex = Number(e.target.value) || 0;
+        const newImp = state.players[state.impIndex] ? state.players[state.impIndex].name : '-';
+        if (oldImp !== newImp) {
+          logAudit('IMP OVERRIDE', `Current Imp changed: ${oldImp} -> ${newImp}`, '');
+        }
         saveState();
-        renderStandings();
-        renderPlayerInputs();
+        renderAll();
       });
 
       document.getElementById('selectMaxNumber').addEventListener('change', function (e) {
-        state.settings.maxNumber = Number(e.target.value) === 999 ? 999 : 99;
-        saveState();
-        renderPlayerInputs();
+        const oldVal = state.settings.maxNumber;
+        const newVal = Number(e.target.value) === 999 ? 999 : 99;
+        if (oldVal !== newVal) {
+          state.settings.maxNumber = newVal;
+          logAudit('SETTINGS', `Max number range: 0..${oldVal} -> 0..${newVal}`, '');
+          saveState();
+          renderAll();
+        }
       });
 
       document.getElementById('selectImpMode').addEventListener('change', function (e) {
-        state.settings.impPayoutMode = e.target.value === 'net' ? 'net' : 'bonuses';
-        saveState();
+        const oldVal = state.settings.impPayoutMode;
+        const newVal = e.target.value === 'net' ? 'net' : 'bonuses';
+        if (oldVal !== newVal) {
+          state.settings.impPayoutMode = newVal;
+          logAudit('SETTINGS', `Imp payout mode: ${oldVal} -> ${newVal}`, '');
+          saveState();
+          renderAll();
+        }
       });
 
-      // Edit Players: Remove
+      // Settings: Remove Player
       document.getElementById('editPlayersList').addEventListener('click', function (e) {
         const btn = e.target.closest('.btn-remove-player');
         if (!btn) return;
@@ -1210,14 +1728,15 @@
           return;
         }
         const idx = Number(btn.getAttribute('data-idx'));
-        state.players.splice(idx, 1);
+        const removed = state.players.splice(idx, 1)[0];
         if (state.impIndex >= state.players.length) state.impIndex = 0;
+        logAudit('PLAYER REMOVED', `Removed ${removed.name} (score was ${removed.score})`, '');
         saveState();
         renderAll();
-        document.getElementById('playerEditFeedback').textContent = 'Player removed.';
+        document.getElementById('playerEditFeedback').textContent = `Removed "${removed.name}".`;
       });
 
-      // Edit Players: Add
+      // Settings: Add Player
       document.getElementById('btnAddPlayer').addEventListener('click', function () {
         const inp = document.getElementById('newPlayerName');
         const name = inp.value.trim();
@@ -1228,24 +1747,15 @@
           score: 0
         });
         inp.value = '';
+        logAudit('PLAYER ADDED', `Added ${name} (score: 0)`, '');
         saveState();
         renderAll();
         document.getElementById('playerEditFeedback').textContent = `Added "${name}".`;
       });
 
-      // Edit Players: Save Names & Scores
+      // Settings: Save Player Names & Scores
       document.getElementById('btnSavePlayers').addEventListener('click', function () {
-        const rows = document.querySelectorAll('#editPlayersList .edit-player-row');
-        rows.forEach((row, idx) => {
-          if (!state.players[idx]) return;
-          const nameVal = row.querySelector('.edit-name').value.trim();
-          const scoreVal = parseInt(row.querySelector('.edit-score').value, 10);
-          if (nameVal) state.players[idx].name = nameVal;
-          state.players[idx].score = isNaN(scoreVal) || scoreVal < 0 ? 0 : scoreVal;
-        });
-        saveState();
-        renderAll();
-        document.getElementById('playerEditFeedback').textContent = 'Saved player names & scores.';
+        applyPlayerEdits('#editPlayersList .edit-player-row', '.edit-name', '.edit-score', 'settingsEditReason', 'playerEditFeedback');
       });
 
       // Two-step inline confirmation for Reset Scores
@@ -1258,7 +1768,9 @@
         }
         confirmResetScores = false;
         btn.textContent = 'Reset All Scores to 0';
+        const before = state.players.map(p => `${p.name}:${p.score}`).join(', ');
         state.players.forEach(p => { p.score = 0; });
+        logAudit('RESET SCORES', `All scores reset to 0 (was: ${before})`, '');
         saveState();
         renderAll();
         document.getElementById('resetFeedback').textContent = 'All player scores reset to 0.';
@@ -1274,7 +1786,9 @@
         }
         confirmClearHistory = false;
         btn.textContent = 'Clear Round History';
+        const count = state.history.length;
         state.history = [];
+        logAudit('CLEAR HISTORY', `Cleared ${count} saved rounds from history`, '');
         saveState();
         renderAll();
         document.getElementById('resetFeedback').textContent = 'Round history cleared.';
@@ -1293,11 +1807,9 @@
           return;
         }
         try {
-          const parsed = JSON.parse(raw);
-          if (!parsed || !Array.isArray(parsed.players) || parsed.players.length === 0) {
-            throw new Error('Invalid state format');
-          }
+          const parsed = normalizeState(JSON.parse(raw));
           state = parsed;
+          logAudit('IMPORT JSON', 'Imported full game state from JSON backup', '');
           resetFormInputs();
           saveState();
           renderAll();
@@ -1307,9 +1819,11 @@
         }
       });
 
-      // Initial Boot
+      // Boot
+      state = loadInitialState();
       resetFormInputs();
       renderAll();
+      startCloudPolling();
     })();
   </script>
 </body>
