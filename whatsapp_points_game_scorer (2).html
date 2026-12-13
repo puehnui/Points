@@ -1,0 +1,527 @@
+<!-- ... existing code ... -->
+  <!-- Top Bar: Title, Acting As, Share & Sync -->
+  <div class="box">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+      <h1 style="margin:0;">WhatsApp Points Scorer</h1>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <span id="payloadSizePill" class="status-pill">0.0 KB / 32 KB</span>
+        <span id="syncStatusPill" class="status-pill">Local Only</span>
+      </div>
+    </div>
+
+    <div class="inline-row" style="margin-bottom:8px;">
+      <label for="selectActor" style="font-size:14px; font-weight:bold; white-space:nowrap;">Acting As:</label>
+      <select id="selectActor" style="flex:1; min-height:40px; padding:6px 8px;"></select>
+    </div>
+
+    <!-- Collapsible Cloud Sync (JsonStorage.net) Panel -->
+    <details id="syncDetails" style="margin-top:6px;">
+      <summary>
+        <span>Cloud Sync (JsonStorage.net)</span>
+        <span id="syncLastTime" class="small-muted" style="font-weight:normal;">Not connected</span>
+      </summary>
+
+      <div style="margin-top:8px;">
+        <div class="inline-row" style="margin-bottom:8px;">
+          <button type="button" id="btnCreateSyncRoom" class="primary" style="flex:1;">Create New Sync Room</button>
+          <button type="button" id="btnCopySyncLink" class="small-btn" disabled>Copy Sync Room Link</button>
+        </div>
+
+        <label class="field-label" for="inputCloudUrl" style="margin-top:4px;">JsonStorage Item URL</label>
+        <input type="url" id="inputCloudUrl" placeholder="https://api.jsonstorage.net/v1/json/...">
+
+        <label class="field-label" for="inputCloudApiKey">API Key (Optional — leave blank for anonymous room)</label>
+        <input type="text" id="inputCloudApiKey" placeholder="Optional JsonStorage API key">
+
+        <div class="inline-row" style="margin-top:8px;">
+          <button type="button" id="btnConnectCloud" class="small-btn" style="flex:1;">Connect &amp; Pull</button>
+          <button type="button" id="btnPullCloud" class="small-btn">Sync Now</button>
+          <button type="button" id="btnPushCloud" class="small-btn">Push Local</button>
+          <button type="button" id="btnDisconnectCloud" class="small-btn danger">Disconnect</button>
+        </div>
+        <div id="syncFeedback" class="small-muted" style="margin-top:6px;"></div>
+      </div>
+    </details>
+
+    <div id="syncNoticeBox" class="info-box hidden" style="margin-top:8px; margin-bottom:0;"></div>
+  </div>
+
+  <!-- Current Standings & Quick Edit -->
+  <div class="box">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+      <p id="roundBanner" style="font-weight:bold; font-size:15px; margin:0;"></p>
+      <button type="button" id="btnToggleQuickEdit" class="small-btn">Edit Names / Scores</button>
+    </div>
+
+    <table aria-label="Current Standings">
+      <thead>
+        <tr>
+          <th>Player</th>
+          <th class="num-col">Last</th>
+          <th class="num-col">Score</th>
+        </tr>
+      </thead>
+      <tbody id="standingsBody"></tbody>
+    </table>
+<!-- ... existing code ... -->
+    <!-- Export / Import JSON -->
+    <div class="settings-group">
+      <h3>Export / Import JSON &amp; Offline Snapshot</h3>
+      <div class="actions-stack">
+        <button type="button" id="btnCopyShareLink">Copy Offline Snapshot Link (#state=...)</button>
+        <div id="shareFeedback" class="small-muted"></div>
+        <button type="button" id="btnExportJson">Export JSON to Box Below</button>
+        <textarea id="jsonArea" rows="4" placeholder="JSON state appears here for backup or paste JSON to import..."></textarea>
+        <button type="button" id="btnImportJson">Import JSON from Box Above</button>
+      </div>
+      <div id="jsonFeedback" class="small-muted"></div>
+    </div>
+  </details>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // JSONSTORAGE.NET CLOUD AUTOSYNC CONFIG (FOR GITHUB PAGES)
+      // 1. Click "Create New Sync Room" in the app to generate your URL.
+      // 2. Paste it below and commit to GitHub Pages so all players auto-connect.
+      // =========================================================================
+      const DEFAULT_JSONSTORAGE_URL = ''; // Paste your https://api.jsonstorage.net/v1/json/<userId>/<itemId> URL here
+      const DEFAULT_JSONSTORAGE_API_KEY = ''; // Optional: leave blank for anonymous public room, or add JsonStorage API key
+
+      const STORAGE_KEY = 'wa_points_game_state_v2';
+      const CLOUD_URL_KEY = 'wa_points_game_jsonstorage_url_v1';
+      const CLOUD_API_KEY_STORAGE = 'wa_points_game_jsonstorage_apikey_v1';
+      const ACTOR_KEY = 'wa_points_game_actor_v2';
+      const MAX_PAYLOAD_BYTES = 32768; // 32 KB JsonStorage.net free limit
+      const TRIM_THRESHOLD_BYTES = 29696; // 29 KB auto-trim threshold
+// ... existing code ...
+      // Default initial state
+      function createDefaultState() {
+        return {
+          players: [
+            { id: 'p1', name: 'Player 1', score: 0 },
+            { id: 'p2', name: 'Player 2', score: 0 },
+            { id: 'p3', name: 'Player 3', score: 0 },
+            { id: 'p4', name: 'Player 4', score: 0 }
+          ],
+          impIndex: 0,
+          day: 1,
+          slot: '10:00',
+          roundNumber: 1,
+          settings: {
+            maxNumber: 99,
+            impPayoutMode: 'bonuses'
+          },
+          history: [],
+          auditLog: [],
+          rev: 0,
+          updatedAt: Date.now()
+        };
+      }
+
+      // Application state
+      let state = createDefaultState();
+      let formInputs = {};
+      let currentActor = localStorage.getItem(ACTOR_KEY) || 'Player 1';
+      let cloudUrl = (localStorage.getItem(CLOUD_URL_KEY) || DEFAULT_JSONSTORAGE_URL || '').trim();
+      let cloudApiKey = (localStorage.getItem(CLOUD_API_KEY_STORAGE) || DEFAULT_JSONSTORAGE_API_KEY || '').trim();
+      let lastSyncedRev = 0;
+      let lastSyncTimestamp = 0;
+      let isSyncing = false;
+      let confirmResetScores = false;
+      let confirmClearHistory = false;
+// ... existing code ...
+        if (!Array.isArray(parsed.history)) parsed.history = [];
+        if (!Array.isArray(parsed.auditLog)) parsed.auditLog = [];
+        if (typeof parsed.rev !== 'number' || parsed.rev < 0) parsed.rev = 0;
+        if (typeof parsed.updatedAt !== 'number') parsed.updatedAt = Date.now();
+        return parsed;
+      }
+
+      // Check URL query parameters (?sync=<url>&key=<apiKey>) for instant room connection
+      function checkUrlSyncParams() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const syncParam = params.get('sync');
+          const keyParam = params.get('key');
+          if (syncParam && syncParam.trim()) {
+            cloudUrl = syncParam.trim();
+            localStorage.setItem(CLOUD_URL_KEY, cloudUrl);
+            if (keyParam !== null) {
+              cloudApiKey = keyParam.trim();
+              localStorage.setItem(CLOUD_API_KEY_STORAGE, cloudApiKey);
+            }
+            return true;
+          }
+        } catch (e) {
+          // Ignore malformed URL params
+        }
+        return false;
+      }
+
+      function loadInitialState() {
+// ... existing code ...
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          return normalizeState(JSON.parse(raw));
+        } catch (e) {
+          return createDefaultState();
+        }
+      }
+
+      // Measure UTF-8 byte size of current state JSON
+      function getStateByteSize(obj) {
+        try {
+          return new TextEncoder().encode(JSON.stringify(obj || state)).length;
+        } catch (e) {
+          return JSON.stringify(obj || state).length;
+        }
+      }
+
+      function updatePayloadSizeIndicator() {
+        const pill = document.getElementById('payloadSizePill');
+        if (!pill) return;
+        const bytes = getStateByteSize(state);
+        const kb = (bytes / 1024).toFixed(1);
+        pill.textContent = `${kb} KB / 32 KB`;
+      }
+
+      function showSyncNotice(msg) {
+        const box = document.getElementById('syncNoticeBox');
+        if (!box) return;
+        if (!msg) {
+          box.classList.add('hidden');
+          box.textContent = '';
+        } else {
+          box.textContent = msg;
+          box.classList.remove('hidden');
+        }
+      }
+
+      function updateSyncStatus(pillText, detailText) {
+        const pill = document.getElementById('syncStatusPill');
+        const lastEl = document.getElementById('syncLastTime');
+        const copyBtn = document.getElementById('btnCopySyncLink');
+        if (pill) pill.textContent = pillText;
+        if (lastEl && detailText !== undefined) lastEl.textContent = detailText;
+        if (copyBtn) copyBtn.disabled = !cloudUrl;
+      }
+
+      function buildJsonStorageEndpoint(baseUrl, includeApiKey, cacheBust) {
+        let u = (baseUrl || '').trim();
+        if (!u) return '';
+        const params = [];
+        if (includeApiKey && cloudApiKey) {
+          params.push('apiKey=' + encodeURIComponent(cloudApiKey));
+        }
+        if (cacheBust) {
+          params.push('t=' + Date.now());
+        }
+        if (params.length > 0) {
+          u += (u.includes('?') ? '&' : '?') + params.join('&');
+        }
+        return u;
+      }
+
+      // Enforce 29 KB threshold before pushing so 32 KB limit is never exceeded
+      function enforceSizeLimitBeforePush() {
+        let trimmedCount = 0;
+        while (getStateByteSize(state) > TRIM_THRESHOLD_BYTES && state.auditLog.length > 10) {
+          state.auditLog.pop();
+          trimmedCount++;
+        }
+        if (trimmedCount > 0) {
+          showSyncNotice(`Auto-trimmed ${trimmedCount} oldest audit log entries to stay under JsonStorage.net's 32 KB limit. Consider exporting a JSON backup in Settings.`);
+        }
+        updatePayloadSizeIndicator();
+      }
+
+      // Create a new JsonStorage.net room (POST)
+      async function createSyncRoom() {
+        const fb = document.getElementById('syncFeedback');
+        if (isSyncing) return;
+        isSyncing = true;
+        updateSyncStatus('Syncing...', 'Creating room...');
+        showSyncNotice('');
+        try {
+          enforceSizeLimitBeforePush();
+          const postUrl = buildJsonStorageEndpoint('https://api.jsonstorage.net/v1/json', true, false);
+          const resp = await fetch(postUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(state)
+          });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const data = await resp.json();
+          if (!data || !data.uri) throw new Error('No URI returned by JsonStorage.net');
+
+          cloudUrl = data.uri;
+          localStorage.setItem(CLOUD_URL_KEY, cloudUrl);
+          document.getElementById('inputCloudUrl').value = cloudUrl;
+          lastSyncedRev = state.rev;
+          lastSyncTimestamp = Date.now();
+
+          const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          updateSyncStatus('Synced', 'Synced ' + timeStr);
+          if (fb) {
+            fb.textContent = 'Sync room created! Paste this URL into DEFAULT_JSONSTORAGE_URL in GitHub index.html, or tap "Copy Sync Room Link".';
+          }
+        } catch (e) {
+          updateSyncStatus('Sync Error', 'Create failed');
+          if (fb) fb.textContent = 'Could not create room: ' + e.message;
+        } finally {
+          isSyncing = false;
+        }
+      }
+
+      // Pull latest state from JsonStorage.net (GET)
+      async function pullFromJsonStorage(silent) {
+        if (!cloudUrl || isSyncing) return;
+        isSyncing = true;
+        const fb = document.getElementById('syncFeedback');
+        if (!silent) updateSyncStatus('Syncing...', 'Pulling...');
+        try {
+          const getUrl = buildJsonStorageEndpoint(cloudUrl, false, true);
+          const resp = await fetch(getUrl, { cache: 'no-store' });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const remote = await resp.json();
+          if (remote && Array.isArray(remote.players) && remote.players.length > 0) {
+            const norm = normalizeState(remote);
+            if (norm.rev > state.rev || (!state.updatedAt || norm.updatedAt > state.updatedAt)) {
+              state = norm;
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              ensureFormInputs();
+              renderAll();
+            }
+            lastSyncedRev = Math.max(lastSyncedRev, norm.rev);
+          }
+          lastSyncTimestamp = Date.now();
+          const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          updateSyncStatus('Synced', 'Synced ' + timeStr);
+          if (!silent && fb) fb.textContent = 'Pulled latest scoreboard at ' + timeStr + '.';
+        } catch (e) {
+          updateSyncStatus('Sync Error', 'Pull failed');
+          if (!silent && fb) fb.textContent = 'Cloud pull failed: ' + e.message;
+        } finally {
+          isSyncing = false;
+        }
+      }
+
+      // Push local state to JsonStorage.net (PUT) with conflict guard
+      async function pushToJsonStorage(forcePush) {
+        if (!cloudUrl || isSyncing) return;
+        isSyncing = true;
+        const fb = document.getElementById('syncFeedback');
+        updateSyncStatus('Syncing...', 'Pushing...');
+        try {
+          // Conflict guard: check cloud rev before overwriting (unless forcePush)
+          if (!forcePush) {
+            const checkUrl = buildJsonStorageEndpoint(cloudUrl, false, true);
+            const checkResp = await fetch(checkUrl, { cache: 'no-store' });
+            if (checkResp.ok) {
+              const remote = await checkResp.json();
+              if (remote && typeof remote.rev === 'number' && remote.rev > lastSyncedRev) {
+                const norm = normalizeState(remote);
+                state = norm;
+                lastSyncedRev = norm.rev;
+                lastSyncTimestamp = Date.now();
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                ensureFormInputs();
+                renderAll();
+                const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                updateSyncStatus('Synced', 'Conflict resolved ' + timeStr);
+                showSyncNotice('Another player updated the scoreboard first (newer revision detected). Pulled their latest version instead of overwriting. Please review and re-apply your change if needed.');
+                if (fb) fb.textContent = 'Conflict avoided: pulled newer cloud state.';
+                return;
+              }
+            }
+          }
+
+          enforceSizeLimitBeforePush();
+          const putUrl = buildJsonStorageEndpoint(cloudUrl, true, false);
+          const resp = await fetch(putUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(state)
+          });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+
+          lastSyncedRev = state.rev;
+          lastSyncTimestamp = Date.now();
+          const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          updateSyncStatus('Synced', 'Synced ' + timeStr);
+          if (fb) fb.textContent = (forcePush ? 'Force-pushed' : 'Synced') + ' to JsonStorage.net at ' + timeStr + '.';
+        } catch (e) {
+          updateSyncStatus('Sync Error', 'Push failed');
+          if (fb) fb.textContent = 'Cloud push failed: ' + e.message;
+        } finally {
+          isSyncing = false;
+        }
+      }
+
+      // Smart tab-return auto-pull (>60s since last sync) to respect 256 req/day limit
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && cloudUrl) {
+          if (Date.now() - lastSyncTimestamp > 60000) {
+            pullFromJsonStorage(true);
+          }
+        }
+      });
+
+      function saveState() {
+        state.rev = (state.rev || 0) + 1;
+        state.updatedAt = Date.now();
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          showError('Could not save to localStorage (storage may be full or restricted).');
+        }
+        updatePayloadSizeIndicator();
+        if (cloudUrl) {
+          pushToJsonStorage(false);
+        }
+      }
+// ... existing code ...
+      function renderAll() {
+        ensureFormInputs();
+        updatePayloadSizeIndicator();
+        renderActorSelect();
+        renderStandings();
+        renderQuickEditList();
+        renderPlayerInputs();
+        renderLastRound();
+        renderHistory();
+        renderAuditLog();
+        renderSettings();
+      }
+// ... existing code ...
+      function renderStandings() {
+        const impPlayer = state.players[state.impIndex];
+        const banner = document.getElementById('roundBanner');
+        banner.textContent = `Day ${state.day} - ${state.slot} (Round ${state.roundNumber}) | Imp: ${impPlayer ? impPlayer.name : '-'}`;
+
+        const lastResult = state.history.length > 0 ? state.history[0].result : null;
+        const tbody = document.getElementById('standingsBody');
+        tbody.innerHTML = state.players.map((p, idx) => {
+          const impBadge = idx === state.impIndex ? '<span class="imp-tag">IMP</span>' : '';
+          let lastDeltaStr = '—';
+          if (lastResult && Array.isArray(lastResult.records)) {
+            const rec = lastResult.records.find(r => r.id === p.id || r.name === p.name);
+            if (rec) lastDeltaStr = fmtDelta(rec.delta);
+          }
+          return `<tr>
+            <td>${esc(p.name)}${impBadge}</td>
+            <td class="num-col small-muted">${lastDeltaStr}</td>
+            <td class="num-col"><strong>${p.score}</strong></td>
+          </tr>`;
+        }).join('');
+      }
+// ... existing code ...
+        document.getElementById('selectMaxNumber').value = String(state.settings.maxNumber);
+        document.getElementById('selectImpMode').value = state.settings.impPayoutMode;
+        document.getElementById('inputCloudUrl').value = cloudUrl;
+        document.getElementById('inputCloudApiKey').value = cloudApiKey;
+
+        const editList = document.getElementById('editPlayersList');
+// ... existing code ...
+      // Zero-setup Offline Snapshot Link (#state=...)
+      document.getElementById('btnCopyShareLink').addEventListener('click', function () {
+        try {
+          const encoded = encodeStateToHash(state);
+          const base = window.location.href.split('#')[0].split('?')[0];
+          const shareUrl = base + '#state=' + encoded;
+          const ok = copyTextToClipboard(shareUrl);
+          document.getElementById('shareFeedback').textContent = ok
+            ? 'Offline snapshot link copied! Anyone opening it loads this exact snapshot.'
+            : 'Could not copy automatically. Link length: ' + shareUrl.length + ' chars.';
+        } catch (e) {
+          document.getElementById('shareFeedback').textContent = 'Error creating snapshot link.';
+        }
+      });
+
+      // JsonStorage.net Cloud Sync Actions
+      document.getElementById('btnCreateSyncRoom').addEventListener('click', function () {
+        cloudApiKey = document.getElementById('inputCloudApiKey').value.trim();
+        localStorage.setItem(CLOUD_API_KEY_STORAGE, cloudApiKey);
+        createSyncRoom();
+      });
+
+      document.getElementById('btnCopySyncLink').addEventListener('click', function () {
+        if (!cloudUrl) return;
+        const base = window.location.href.split('#')[0].split('?')[0];
+        let link = base + '?sync=' + encodeURIComponent(cloudUrl);
+        if (cloudApiKey) {
+          link += '&key=' + encodeURIComponent(cloudApiKey);
+        }
+        const ok = copyTextToClipboard(link);
+        document.getElementById('syncFeedback').textContent = ok
+          ? 'Sync Room Link copied! Share it in WhatsApp so everyone connects automatically.'
+          : 'Could not copy automatically.';
+      });
+
+      document.getElementById('btnConnectCloud').addEventListener('click', function () {
+        const val = document.getElementById('inputCloudUrl').value.trim();
+        const keyVal = document.getElementById('inputCloudApiKey').value.trim();
+        if (!val) {
+          document.getElementById('syncFeedback').textContent = 'Paste a JsonStorage.net item URL first, or tap Create New Sync Room.';
+          return;
+        }
+        cloudUrl = val;
+        cloudApiKey = keyVal;
+        localStorage.setItem(CLOUD_URL_KEY, cloudUrl);
+        localStorage.setItem(CLOUD_API_KEY_STORAGE, cloudApiKey);
+        showSyncNotice('');
+        pullFromJsonStorage(false);
+      });
+
+      document.getElementById('btnPullCloud').addEventListener('click', function () {
+        if (!cloudUrl) {
+          document.getElementById('syncFeedback').textContent = 'Connect to a Sync Room first.';
+          return;
+        }
+        showSyncNotice('');
+        pullFromJsonStorage(false);
+      });
+
+      document.getElementById('btnPushCloud').addEventListener('click', function () {
+        if (!cloudUrl) {
+          document.getElementById('syncFeedback').textContent = 'Connect to a Sync Room first.';
+          return;
+        }
+        showSyncNotice('');
+        pushToJsonStorage(true);
+      });
+
+      document.getElementById('btnDisconnectCloud').addEventListener('click', function () {
+        cloudUrl = '';
+        cloudApiKey = '';
+        localStorage.removeItem(CLOUD_URL_KEY);
+        localStorage.removeItem(CLOUD_API_KEY_STORAGE);
+        document.getElementById('inputCloudUrl').value = '';
+        document.getElementById('inputCloudApiKey').value = '';
+        updateSyncStatus('Local Only', 'Not connected');
+        showSyncNotice('');
+        document.getElementById('syncFeedback').textContent = 'Disconnected from JsonStorage.net. Using Local Only mode.';
+      });
+
+      // Quick Edit Names & Scores
+// ... existing code ...
+      // Boot
+      const connectedViaUrl = checkUrlSyncParams();
+      state = loadInitialState();
+      lastSyncedRev = state.rev || 0;
+      resetFormInputs();
+      renderAll();
+      if (cloudUrl) {
+        updateSyncStatus('Syncing...', 'Connecting...');
+        pullFromJsonStorage(!connectedViaUrl);
+      } else {
+        updateSyncStatus('Local Only', 'Not connected');
+      }
+    })();
+  </script>
+</body>
+</html>
