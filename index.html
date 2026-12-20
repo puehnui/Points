@@ -517,41 +517,49 @@
     <!-- Global Fatal / Validation Error Banner -->
     <div id="globalErrorBox" class="error-box hidden"></div>
 
-    <!-- Top Card: Title & Acting As (Cloud Sync hidden in Local Only mode) -->
+    <!-- Top Card: Title, Acting As, Supabase Cloud Sync -->
     <div class="card">
       <div class="row-between" style="margin-bottom: 10px;">
         <h1>WhatsApp Points Scorer</h1>
         <div class="row-inline">
-          <span id="localStoragePill" class="pill">Local Only</span>
-          <span id="payloadSizePill" class="pill hidden">0.0 KB / 32 KB</span>
-          <span id="syncStatusPill" class="pill hidden">Local Only</span>
+          <span id="payloadSizePill" class="pill">0.0 KB</span>
+          <span id="syncStatusPill" class="pill">Connecting...</span>
         </div>
       </div>
 
-      <div class="row-inline">
+      <div class="row-inline" style="margin-bottom: 10px;">
         <label for="selectActor" style="font-size: 14px; font-weight: 700; white-space: nowrap;">Acting As:</label>
         <select id="selectActor" style="flex: 1;"></select>
       </div>
 
-      <!-- Hidden Cloud Sync (preserved for future use) -->
-      <details id="syncDetails" class="hidden" style="margin-top: 10px;">
+      <!-- Collapsible Supabase Cloud Sync -->
+      <details id="syncDetails">
         <summary>
-          <span>Cloud Sync (JsonStorage.net)</span>
-          <span id="syncLastTime" class="muted" style="font-weight: 400;">Not connected</span>
+          <span>Cloud Sync (Supabase)</span>
+          <span id="syncLastTime" class="muted" style="font-weight: 400;">Connecting...</span>
         </summary>
         <div class="stack" style="margin-top: 10px;">
-          <div class="row-inline">
-            <button type="button" id="btnCreateSyncRoom" class="primary" style="flex: 1;">Create New Sync Room</button>
-            <button type="button" id="btnCopySyncLink" disabled>Copy Sync Room Link</button>
+          <div>
+            <label class="field-label" for="inputRoomId">Room Name / ID</label>
+            <input type="text" id="inputRoomId" placeholder="main">
+            <div class="tpl-hint">All players using the same Room ID share the exact same live scores.</div>
           </div>
           <div>
-            <label class="field-label" for="inputCloudUrl">JsonStorage.net Item URL</label>
-            <input type="url" id="inputCloudUrl" placeholder="https://api.jsonstorage.net/v1/json/...">
+            <label class="field-label" for="inputSupabaseUrl">Supabase Project URL</label>
+            <input type="url" id="inputSupabaseUrl" placeholder="https://your-project.supabase.co">
+          </div>
+          <div>
+            <label class="field-label" for="inputSupabaseKey">Supabase Publishable Key</label>
+            <input type="text" id="inputSupabaseKey" placeholder="sb_publishable_...">
           </div>
           <div class="row-inline">
-            <button type="button" id="btnConnectCloud" style="flex: 1;">Connect</button>
+            <button type="button" id="btnConnectCloud" class="primary" style="flex: 1;">Connect &amp; Sync</button>
             <button type="button" id="btnSyncNow" style="flex: 1;">Sync Now</button>
-            <button type="button" id="btnDisconnectCloud" class="danger">Disconnect</button>
+          </div>
+          <div class="row-inline">
+            <button type="button" id="btnCopySyncLink" style="flex: 1;">Copy Room Link</button>
+            <button type="button" id="btnForcePush" class="small">Upload Local → Cloud</button>
+            <button type="button" id="btnDisconnectCloud" class="danger small">Local Only</button>
           </div>
           <div id="syncFeedback" class="muted"></div>
         </div>
@@ -827,17 +835,18 @@
       'use strict';
 
       // =========================================================================
-      // MODE CONFIGURATION
-      // Cloud sync is intentionally hidden/disabled for now (Local Only mode).
-      // Browser localStorage supports ~5 MB, with no 32 KB server cap.
+      // SUPABASE CLOUD SYNC CONFIGURATION (500 MB free tier — no 32 KB cap!)
+      // Uses only the safe public Project URL + Publishable Key.
+      // Never put your PostgreSQL password or secret service_role key in HTML.
       // =========================================================================
-      const ENABLE_CLOUD_SYNC = false;
-      const DEFAULT_JSONSTORAGE_URL = "";
+      const DEFAULT_SUPABASE_URL = "https://spckmxvlogzskosghfwz.supabase.co";
+      const DEFAULT_SUPABASE_KEY = "sb_publishable_QPUN28FGxLYQC9wWep-MwA_4zVL0Jc4";
+      const DEFAULT_ROOM_ID = "main";
+      const SUPABASE_TABLE = "game_rooms";
 
       const STORAGE_KEY = 'wa_points_scorer_v3';
-      const CLOUD_URL_KEY = 'wa_points_scorer_cloud_url_v3';
+      const SUPABASE_CFG_KEY = 'wa_points_scorer_supabase_v1';
       const ACTOR_KEY = 'wa_points_scorer_actor_v3';
-      const TRIM_THRESHOLD_BYTES = 29696; // Only relevant if JsonStorage.net cloud sync is re-enabled
 
       // =========================================================================
       // DEFAULT HEBREW WHATSAPP MESSAGE TEMPLATES (EDITABLE IN SETTINGS)
@@ -1064,7 +1073,12 @@
       let state = createDefaultState();
       let formInputs = {};
       let currentActor = 'Player 1';
-      let cloudUrl = '';
+      let sbConfig = {
+        enabled: true,
+        url: DEFAULT_SUPABASE_URL,
+        key: DEFAULT_SUPABASE_KEY,
+        roomId: DEFAULT_ROOM_ID
+      };
       let lastSyncedRev = 0;
       let lastSyncTimestamp = 0;
       let isSyncing = false;
@@ -1084,14 +1098,6 @@
           return true;
         } catch (e) {
           return false;
-        }
-      }
-
-      function safeRemoveStorage(key) {
-        try {
-          localStorage.removeItem(key);
-        } catch (e) {
-          // ignore
         }
       }
 
@@ -1140,24 +1146,61 @@
         return createDefaultState();
       }
 
-      function initCloudUrl() {
-        if (!ENABLE_CLOUD_SYNC) return false;
+      function saveSupabaseConfig() {
+        safeSetStorage(SUPABASE_CFG_KEY, JSON.stringify(sbConfig));
+      }
+
+      function initSupabaseConfig() {
+        // Load saved config if any, falling back to hardcoded project defaults
+        try {
+          const raw = safeGetStorage(SUPABASE_CFG_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              sbConfig.enabled = typeof parsed.enabled === 'boolean' ? parsed.enabled : true;
+              sbConfig.url = (typeof parsed.url === 'string' && parsed.url.trim()) ? parsed.url.trim().replace(/\/+$/, '') : DEFAULT_SUPABASE_URL;
+              sbConfig.key = (typeof parsed.key === 'string' && parsed.key.trim()) ? parsed.key.trim() : DEFAULT_SUPABASE_KEY;
+              sbConfig.roomId = (typeof parsed.roomId === 'string' && parsed.roomId.trim()) ? parsed.roomId.trim() : DEFAULT_ROOM_ID;
+            }
+          }
+        } catch (e) {
+          // Use defaults
+        }
+
+        // Allow URL param (?room=mygroup) to join a room immediately
         let fromParam = false;
         try {
           const params = new URLSearchParams(window.location.search);
-          const syncParam = params.get('sync');
-          if (syncParam && syncParam.trim()) {
-            cloudUrl = syncParam.trim();
-            safeSetStorage(CLOUD_URL_KEY, cloudUrl);
+          const roomParam = params.get('room');
+          if (roomParam && roomParam.trim()) {
+            sbConfig.roomId = roomParam.trim();
+            sbConfig.enabled = true;
+            saveSupabaseConfig();
             fromParam = true;
           }
         } catch (e) {
           // ignore
         }
-        if (!cloudUrl) {
-          cloudUrl = (safeGetStorage(CLOUD_URL_KEY) || DEFAULT_JSONSTORAGE_URL || '').trim();
-        }
         return fromParam;
+      }
+
+      function isCloudReady() {
+        return Boolean(sbConfig.enabled && sbConfig.url && sbConfig.key && sbConfig.roomId);
+      }
+
+      function getSupabaseHeaders(extraHeaders) {
+        const headers = {
+          'apikey': sbConfig.key
+        };
+        // Legacy JWT anon keys start with "eyJ" and accept Authorization: Bearer.
+        // New Supabase publishable keys ("sb_publishable_...") must only use the apikey header.
+        if (sbConfig.key && sbConfig.key.startsWith('eyJ')) {
+          headers['Authorization'] = 'Bearer ' + sbConfig.key;
+        }
+        if (extraHeaders) {
+          Object.assign(headers, extraHeaders);
+        }
+        return headers;
       }
 
       function addAudit(action, details) {
@@ -1178,15 +1221,10 @@
       }
 
       function updatePayloadSizeIndicator() {
-        const localPill = document.getElementById('localStoragePill');
-        const kb = (getStateByteSize(state) / 1024).toFixed(1);
-        if (localPill) {
-          localPill.textContent = `Local (${kb} KB)`;
-        }
         const pill = document.getElementById('payloadSizePill');
-        if (pill && ENABLE_CLOUD_SYNC) {
-          pill.textContent = `${kb} KB / 32 KB`;
-        }
+        if (!pill) return;
+        const kb = (getStateByteSize(state) / 1024).toFixed(1);
+        pill.textContent = `${kb} KB`;
       }
 
       function showGlobalError(msg) {
@@ -1226,7 +1264,6 @@
       }
 
       function updateSyncStatus(pillText, detailText, mode) {
-        if (!ENABLE_CLOUD_SYNC) return;
         const pill = document.getElementById('syncStatusPill');
         const lastEl = document.getElementById('syncLastTime');
         const copyBtn = document.getElementById('btnCopySyncLink');
@@ -1235,7 +1272,7 @@
           pill.className = 'pill' + (mode ? ' ' + mode : '');
         }
         if (lastEl && detailText !== undefined) lastEl.textContent = detailText;
-        if (copyBtn) copyBtn.disabled = !cloudUrl;
+        if (copyBtn) copyBtn.disabled = !isCloudReady();
       }
 
       function saveState(skipCloudPush) {
@@ -1243,148 +1280,154 @@
         state.updatedAt = Date.now();
         safeSetStorage(STORAGE_KEY, JSON.stringify(state));
         updatePayloadSizeIndicator();
-        if (ENABLE_CLOUD_SYNC && cloudUrl && !skipCloudPush) {
-          pushToJsonStorage(false);
+        if (isCloudReady() && !skipCloudPush) {
+          pushToSupabase(false);
         }
       }
 
       // =========================================================================
-      // JSONSTORAGE.NET CLOUD AUTOSYNC (DISABLED WHILE ENABLE_CLOUD_SYNC = false)
+      // SUPABASE REST API SYNC (NO EXTERNAL SDK REQUIRED, NO 32 KB CAP)
       // =========================================================================
-      function enforceSizeLimitBeforePush() {
-        let trimmed = 0;
-        while (getStateByteSize(state) > TRIM_THRESHOLD_BYTES && state.auditLog.length > 10) {
-          state.auditLog.pop();
-          trimmed++;
+      function formatSupabaseError(status, bodyText) {
+        const txt = String(bodyText || '');
+        if (status === 404 || txt.includes('PGRST205') || txt.includes('does not exist')) {
+          return 'Table "game_rooms" not found yet. Run the SQL setup snippet in your Supabase SQL Editor first.';
         }
-        if (trimmed > 0) {
-          showSyncNotice(`Auto-trimmed ${trimmed} oldest audit entries to stay under JsonStorage.net's 32 KB limit.`);
+        if (status === 401 || status === 403 || txt.includes('row-level security')) {
+          return 'Permission denied (RLS). Make sure the SQL policy for "game_rooms" was created in Supabase.';
         }
-        updatePayloadSizeIndicator();
+        return `HTTP ${status}${txt ? ': ' + txt.slice(0, 140) : ''}`;
       }
 
-      async function createSyncRoom() {
-        if (!ENABLE_CLOUD_SYNC || isSyncing) return;
-        const fb = document.getElementById('syncFeedback');
-        isSyncing = true;
-        updateSyncStatus('Syncing...', 'Creating room...', '');
-        showSyncNotice('');
-        try {
-          enforceSizeLimitBeforePush();
-          const resp = await fetch('https://api.jsonstorage.net/v1/json', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(state)
-          });
-          if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          const data = await resp.json();
-          if (!data || !data.uri) throw new Error('No room URI returned');
-
-          cloudUrl = data.uri;
-          safeSetStorage(CLOUD_URL_KEY, cloudUrl);
-          document.getElementById('inputCloudUrl').value = cloudUrl;
-          lastSyncedRev = state.rev;
-          lastSyncTimestamp = Date.now();
-
-          addAudit('Cloud Sync', 'Created new JsonStorage.net sync room');
-          saveState(true);
-
-          const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          updateSyncStatus('Synced', 'Synced ' + t, 'synced');
-          if (fb) fb.textContent = 'Room created!';
-          renderAuditLog();
-        } catch (e) {
-          updateSyncStatus('Sync Error', 'Create failed', 'error');
-          if (fb) fb.textContent = 'Could not create room: ' + e.message;
-        } finally {
-          isSyncing = false;
+      async function fetchRemoteRow() {
+        const endpoint = `${sbConfig.url}/rest/v1/${SUPABASE_TABLE}?room_id=eq.${encodeURIComponent(sbConfig.roomId)}&select=room_id,state,rev,updated_at`;
+        const resp = await fetch(endpoint, {
+          method: 'GET',
+          headers: getSupabaseHeaders(),
+          cache: 'no-store'
+        });
+        if (!resp.ok) {
+          const errText = await resp.text().catch(() => '');
+          throw new Error(formatSupabaseError(resp.status, errText));
         }
+        const rows = await resp.json();
+        return (Array.isArray(rows) && rows.length > 0) ? rows[0] : null;
       }
 
-      async function pullFromJsonStorage(silent) {
-        if (!ENABLE_CLOUD_SYNC || !cloudUrl || isSyncing) return;
+      async function upsertRemoteRow() {
+        const endpoint = `${sbConfig.url}/rest/v1/${SUPABASE_TABLE}?on_conflict=room_id`;
+        const payload = {
+          room_id: sbConfig.roomId,
+          state: state,
+          rev: state.rev || 0,
+          updated_at: state.updatedAt || Date.now()
+        };
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: getSupabaseHeaders({
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          }),
+          body: JSON.stringify(payload)
+        });
+        if (!resp.ok) {
+          const errText = await resp.text().catch(() => '');
+          throw new Error(formatSupabaseError(resp.status, errText));
+        }
+        return await resp.json();
+      }
+
+      async function pullFromSupabase(silent) {
+        if (!isCloudReady() || isSyncing) return;
         const fb = document.getElementById('syncFeedback');
         isSyncing = true;
         if (!silent) updateSyncStatus('Syncing...', 'Pulling...', '');
         try {
-          const sep = cloudUrl.includes('?') ? '&' : '?';
-          const resp = await fetch(cloudUrl + sep + 't=' + Date.now(), { cache: 'no-store' });
-          if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          const remote = await resp.json();
-          if (remote && Array.isArray(remote.players) && remote.players.length === 4) {
-            const norm = normalizeState(remote);
-            if (norm.rev > state.rev || norm.updatedAt > state.updatedAt) {
+          const row = await fetchRemoteRow();
+          if (!row) {
+            // Room does not exist yet in Supabase -> initialize it with current local state
+            await upsertRemoteRow();
+            lastSyncedRev = state.rev || 0;
+            lastSyncTimestamp = Date.now();
+            const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            updateSyncStatus('Synced', `Room "${sbConfig.roomId}" · ${t}`, 'synced');
+            if (!silent && fb) fb.textContent = `Initialized new room "${sbConfig.roomId}" in Supabase at ${t}.`;
+            showSyncNotice('');
+            return;
+          }
+
+          if (row.state && Array.isArray(row.state.players) && row.state.players.length === 4) {
+            const norm = normalizeState(row.state);
+            const remoteRev = Math.max(norm.rev || 0, typeof row.rev === 'number' ? row.rev : 0);
+            norm.rev = remoteRev;
+
+            if (remoteRev > (state.rev || 0) || (remoteRev === (state.rev || 0) && norm.updatedAt > state.updatedAt)) {
               state = norm;
               safeSetStorage(STORAGE_KEY, JSON.stringify(state));
               ensureFormInputs();
               renderAll();
             }
-            lastSyncedRev = Math.max(lastSyncedRev, norm.rev);
+            lastSyncedRev = Math.max(lastSyncedRev, remoteRev);
           }
+
           lastSyncTimestamp = Date.now();
           const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          updateSyncStatus('Synced', 'Synced ' + t, 'synced');
-          if (!silent && fb) fb.textContent = 'Synced latest data at ' + t + '.';
+          updateSyncStatus('Synced', `Room "${sbConfig.roomId}" · ${t}`, 'synced');
+          if (!silent && fb) fb.textContent = `Synced room "${sbConfig.roomId}" at ${t}.`;
+          showSyncNotice('');
         } catch (e) {
-          updateSyncStatus('Sync Error', 'Pull failed', 'error');
-          if (!silent && fb) fb.textContent = 'Sync pull failed: ' + e.message;
+          updateSyncStatus('Sync Error', 'Check setup', 'error');
+          if (fb) fb.textContent = e.message;
+          if (!silent) showSyncNotice(e.message);
         } finally {
           isSyncing = false;
         }
       }
 
-      async function pushToJsonStorage(forcePush) {
-        if (!ENABLE_CLOUD_SYNC || !cloudUrl || isSyncing) return;
+      async function pushToSupabase(forcePush) {
+        if (!isCloudReady() || isSyncing) return;
         const fb = document.getElementById('syncFeedback');
         isSyncing = true;
-        updateSyncStatus('Syncing...', 'Pushing...', '');
+        updateSyncStatus('Syncing...', 'Saving...', '');
         try {
           if (!forcePush) {
-            const sep = cloudUrl.includes('?') ? '&' : '?';
-            const checkResp = await fetch(cloudUrl + sep + 't=' + Date.now(), { cache: 'no-store' });
-            if (checkResp.ok) {
-              const remote = await checkResp.json();
-              if (remote && typeof remote.rev === 'number' && remote.rev > lastSyncedRev) {
-                const norm = normalizeState(remote);
-                state = norm;
-                lastSyncedRev = norm.rev;
-                lastSyncTimestamp = Date.now();
-                safeSetStorage(STORAGE_KEY, JSON.stringify(state));
-                ensureFormInputs();
-                renderAll();
-                const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                updateSyncStatus('Synced', 'Conflict resolved ' + t, 'synced');
-                showSyncNotice('Another player saved a newer update first. Pulled their latest version.');
-                return;
-              }
+            const remoteRow = await fetchRemoteRow();
+            if (remoteRow && typeof remoteRow.rev === 'number' && remoteRow.rev > lastSyncedRev) {
+              const norm = normalizeState(remoteRow.state);
+              norm.rev = remoteRow.rev;
+              state = norm;
+              lastSyncedRev = remoteRow.rev;
+              lastSyncTimestamp = Date.now();
+              safeSetStorage(STORAGE_KEY, JSON.stringify(state));
+              ensureFormInputs();
+              renderAll();
+              const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              updateSyncStatus('Synced', `Conflict resolved · ${t}`, 'synced');
+              showSyncNotice('Another player saved a newer update first. Pulled their latest version instead of overwriting. Review and re-apply if needed.');
+              return;
             }
           }
 
-          enforceSizeLimitBeforePush();
-          const resp = await fetch(cloudUrl, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(state)
-          });
-          if (!resp.ok) throw new Error('HTTP ' + resp.status);
-
-          lastSyncedRev = state.rev;
+          await upsertRemoteRow();
+          lastSyncedRev = state.rev || 0;
           lastSyncTimestamp = Date.now();
           const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          updateSyncStatus('Synced', 'Synced ' + t, 'synced');
-          if (fb) fb.textContent = 'Saved to cloud at ' + t + '.';
+          updateSyncStatus('Synced', `Room "${sbConfig.roomId}" · ${t}`, 'synced');
+          if (fb) fb.textContent = `Saved to Supabase (${sbConfig.roomId}) at ${t}.`;
+          showSyncNotice('');
         } catch (e) {
-          updateSyncStatus('Sync Error', 'Push failed', 'error');
-          if (fb) fb.textContent = 'Cloud push failed: ' + e.message;
+          updateSyncStatus('Sync Error', 'Save failed', 'error');
+          if (fb) fb.textContent = e.message;
+          showSyncNotice('Cloud save failed (your changes are still saved locally): ' + e.message);
         } finally {
           isSyncing = false;
         }
       }
 
       document.addEventListener('visibilitychange', function () {
-        if (ENABLE_CLOUD_SYNC && document.visibilityState === 'visible' && cloudUrl) {
-          if (Date.now() - lastSyncTimestamp > 60000) {
-            pullFromJsonStorage(true);
+        if (document.visibilityState === 'visible' && isCloudReady()) {
+          if (Date.now() - lastSyncTimestamp > 15000) {
+            pullFromSupabase(true);
           }
         }
       });
@@ -2199,8 +2242,10 @@
           if (el) el.value = tpls[k];
         });
 
-        document.getElementById('inputCloudUrl').value = cloudUrl;
-        document.getElementById('btnCopySyncLink').disabled = !cloudUrl;
+        document.getElementById('inputRoomId').value = sbConfig.roomId;
+        document.getElementById('inputSupabaseUrl').value = sbConfig.url;
+        document.getElementById('inputSupabaseKey').value = sbConfig.key;
+        document.getElementById('btnCopySyncLink').disabled = !isCloudReady();
         document.getElementById('btnUndoRound').disabled = state.history.length === 0;
       }
 
@@ -2519,43 +2564,60 @@
           document.getElementById('quickEditPanel').classList.add('hidden');
         });
 
-        // Cloud Sync Buttons (kept wired only if ENABLE_CLOUD_SYNC is turned back on)
-        if (ENABLE_CLOUD_SYNC) {
-          document.getElementById('btnCreateSyncRoom').addEventListener('click', createSyncRoom);
+        // Supabase Cloud Sync Controls
+        document.getElementById('btnConnectCloud').addEventListener('click', function () {
+          const urlVal = document.getElementById('inputSupabaseUrl').value.trim().replace(/\/+$/, '');
+          const keyVal = document.getElementById('inputSupabaseKey').value.trim();
+          const roomVal = document.getElementById('inputRoomId').value.trim() || DEFAULT_ROOM_ID;
+          if (!urlVal || !keyVal) {
+            document.getElementById('syncFeedback').textContent = 'Enter both the Supabase Project URL and Publishable Key.';
+            return;
+          }
+          sbConfig = { enabled: true, url: urlVal, key: keyVal, roomId: roomVal };
+          saveSupabaseConfig();
+          lastSyncedRev = 0;
+          showSyncNotice('');
+          pullFromSupabase(false);
+        });
 
-          document.getElementById('btnCopySyncLink').addEventListener('click', function () {
-            if (!cloudUrl) return;
-            const base = window.location.href.split('#')[0].split('?')[0];
-            const link = base + '?sync=' + encodeURIComponent(cloudUrl);
-            const ok = copyText(link);
-            document.getElementById('syncFeedback').textContent = ok
-              ? 'Sync Room Link copied!'
-              : 'Could not copy automatically.';
-          });
+        document.getElementById('btnSyncNow').addEventListener('click', function () {
+          if (!isCloudReady()) {
+            document.getElementById('syncFeedback').textContent = 'Tap "Connect & Sync" first.';
+            return;
+          }
+          showSyncNotice('');
+          pullFromSupabase(false);
+        });
 
-          document.getElementById('btnConnectCloud').addEventListener('click', function () {
-            const val = document.getElementById('inputCloudUrl').value.trim();
-            if (!val) return;
-            cloudUrl = val;
-            safeSetStorage(CLOUD_URL_KEY, cloudUrl);
-            showSyncNotice('');
-            pullFromJsonStorage(false);
-          });
+        document.getElementById('btnForcePush').addEventListener('click', function () {
+          if (!isCloudReady()) {
+            document.getElementById('syncFeedback').textContent = 'Connect to Supabase first.';
+            return;
+          }
+          showSyncNotice('');
+          state.rev = (state.rev || 0) + 1;
+          state.updatedAt = Date.now();
+          safeSetStorage(STORAGE_KEY, JSON.stringify(state));
+          pushToSupabase(true);
+        });
 
-          document.getElementById('btnSyncNow').addEventListener('click', function () {
-            if (!cloudUrl) return;
-            showSyncNotice('');
-            pullFromJsonStorage(false);
-          });
+        document.getElementById('btnCopySyncLink').addEventListener('click', function () {
+          if (!isCloudReady()) return;
+          const base = window.location.href.split('#')[0].split('?')[0];
+          const link = base + '?room=' + encodeURIComponent(sbConfig.roomId);
+          const ok = copyText(link);
+          document.getElementById('syncFeedback').textContent = ok
+            ? `Room link copied! Share it in WhatsApp (Room: ${sbConfig.roomId}).`
+            : 'Could not copy automatically.';
+        });
 
-          document.getElementById('btnDisconnectCloud').addEventListener('click', function () {
-            cloudUrl = '';
-            safeRemoveStorage(CLOUD_URL_KEY);
-            document.getElementById('inputCloudUrl').value = '';
-            updateSyncStatus('Local Only', 'Not connected', '');
-            showSyncNotice('');
-          });
-        }
+        document.getElementById('btnDisconnectCloud').addEventListener('click', function () {
+          sbConfig.enabled = false;
+          saveSupabaseConfig();
+          updateSyncStatus('Local Only', 'Cloud sync paused', '');
+          showSyncNotice('');
+          document.getElementById('syncFeedback').textContent = 'Switched to Local Only mode. Tap "Connect & Sync" anytime to reconnect.';
+        });
 
         // Settings
         document.getElementById('selectMaxNumber').addEventListener('change', function () {
@@ -2689,24 +2751,18 @@
       function boot() {
         try {
           currentActor = safeGetStorage(ACTOR_KEY) || 'Player 1';
-          const fromParam = initCloudUrl();
+          const fromParam = initSupabaseConfig();
           state = loadInitialState();
           lastSyncedRev = state.rev || 0;
           resetFormInputs();
           bindEvents();
           renderAll();
 
-          if (ENABLE_CLOUD_SYNC) {
-            document.getElementById('syncDetails').classList.remove('hidden');
-            document.getElementById('payloadSizePill').classList.remove('hidden');
-            document.getElementById('syncStatusPill').classList.remove('hidden');
-            document.getElementById('localStoragePill').classList.add('hidden');
-            if (cloudUrl) {
-              updateSyncStatus('Syncing...', 'Connecting...', '');
-              pullFromJsonStorage(!fromParam);
-            } else {
-              updateSyncStatus('Local Only', 'Not connected', '');
-            }
+          if (isCloudReady()) {
+            updateSyncStatus('Syncing...', 'Connecting...', '');
+            pullFromSupabase(!fromParam);
+          } else {
+            updateSyncStatus('Local Only', 'Not connected', '');
           }
         } catch (err) {
           showGlobalError('Startup error: ' + (err && err.message ? err.message : String(err)));
