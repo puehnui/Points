@@ -1188,19 +1188,44 @@
         return Boolean(sbConfig.enabled && sbConfig.url && sbConfig.key && sbConfig.roomId);
       }
 
-      function getSupabaseHeaders(extraHeaders) {
+      let useBearerWithPublishable = false;
+
+      function getSupabaseHeaders(extraHeaders, forceBearer) {
         const headers = {
           'apikey': sbConfig.key
         };
-        // Legacy JWT anon keys start with "eyJ" and accept Authorization: Bearer.
-        // New Supabase publishable keys ("sb_publishable_...") must only use the apikey header.
-        if (sbConfig.key && sbConfig.key.startsWith('eyJ')) {
+        if (sbConfig.key && (sbConfig.key.startsWith('eyJ') || forceBearer || useBearerWithPublishable)) {
           headers['Authorization'] = 'Bearer ' + sbConfig.key;
         }
         if (extraHeaders) {
           Object.assign(headers, extraHeaders);
         }
         return headers;
+      }
+
+      async function supabaseFetch(endpoint, method, extraHeaders, body) {
+        const makeOpts = (forceBearer) => {
+          const opts = {
+            method,
+            headers: getSupabaseHeaders(extraHeaders, forceBearer),
+            cache: 'no-store'
+          };
+          if (body !== undefined) opts.body = body;
+          return opts;
+        };
+
+        let resp = await fetch(endpoint, makeOpts(false));
+        if (resp.status === 401 && sbConfig.key && !sbConfig.key.startsWith('eyJ') && !useBearerWithPublishable) {
+          const retry = await fetch(endpoint, makeOpts(true));
+          if (retry.ok) {
+            useBearerWithPublishable = true;
+            return retry;
+          }
+          // Return whichever response had a more specific body
+          const retryText = await retry.clone().text().catch(() => '');
+          if (retryText) return retry;
+        }
+        return resp;
       }
 
       function addAudit(action, details) {
@@ -1289,23 +1314,31 @@
       // SUPABASE REST API SYNC (NO EXTERNAL SDK REQUIRED, NO 32 KB CAP)
       // =========================================================================
       function formatSupabaseError(status, bodyText) {
-        const txt = String(bodyText || '');
-        if (status === 404 || txt.includes('PGRST205') || txt.includes('does not exist')) {
-          return 'Table "game_rooms" not found yet. Run the SQL setup snippet in your Supabase SQL Editor first.';
+        const raw = String(bodyText || '').trim();
+        let detail = raw.slice(0, 220);
+        try {
+          const parsed = JSON.parse(raw);
+          const parts = [parsed.code, parsed.message, parsed.hint].filter(Boolean);
+          if (parts.length > 0) detail = parts.join(' — ');
+        } catch (e) {
+          // keep raw text
         }
-        if (status === 401 || status === 403 || txt.includes('row-level security')) {
-          return 'Permission denied (RLS). Make sure the SQL policy for "game_rooms" was created in Supabase.';
+
+        if (status === 404 || raw.includes('PGRST205') || raw.includes('does not exist')) {
+          return `Table "game_rooms" not found (HTTP ${status}: ${detail || 'not found'}). Run the SQL setup in Supabase SQL Editor.`;
         }
-        return `HTTP ${status}${txt ? ': ' + txt.slice(0, 140) : ''}`;
+        if (status === 401) {
+          return `Authentication error (HTTP 401: ${detail || 'Unauthorized'}). Check your Supabase Project URL and Publishable/Anon Key.`;
+        }
+        if (status === 403 || raw.includes('42501') || raw.includes('row-level security')) {
+          return `Permission denied (HTTP ${status}: ${detail || 'Forbidden'}). Run the GRANT + RLS SQL fix in Supabase SQL Editor.`;
+        }
+        return `HTTP ${status}${detail ? ': ' + detail : ''}`;
       }
 
       async function fetchRemoteRow() {
         const endpoint = `${sbConfig.url}/rest/v1/${SUPABASE_TABLE}?room_id=eq.${encodeURIComponent(sbConfig.roomId)}&select=room_id,state,rev,updated_at`;
-        const resp = await fetch(endpoint, {
-          method: 'GET',
-          headers: getSupabaseHeaders(),
-          cache: 'no-store'
-        });
+        const resp = await supabaseFetch(endpoint, 'GET');
         if (!resp.ok) {
           const errText = await resp.text().catch(() => '');
           throw new Error(formatSupabaseError(resp.status, errText));
@@ -1322,14 +1355,15 @@
           rev: state.rev || 0,
           updated_at: state.updatedAt || Date.now()
         };
-        const resp = await fetch(endpoint, {
-          method: 'POST',
-          headers: getSupabaseHeaders({
+        const resp = await supabaseFetch(
+          endpoint,
+          'POST',
+          {
             'Content-Type': 'application/json',
             'Prefer': 'resolution=merge-duplicates,return=representation'
-          }),
-          body: JSON.stringify(payload)
-        });
+          },
+          JSON.stringify(payload)
+        );
         if (!resp.ok) {
           const errText = await resp.text().catch(() => '');
           throw new Error(formatSupabaseError(resp.status, errText));
