@@ -154,6 +154,16 @@
       background: #374151;
     }
 
+    button.whatsapp {
+      background: #16a34a;
+      border-color: #15803d;
+      color: #ffffff;
+    }
+
+    button.whatsapp:active {
+      background: #15803d;
+    }
+
     button.danger {
       background: #fef2f2;
       border-color: #ef4444;
@@ -188,12 +198,42 @@
       font-size: 12px;
     }
 
+    textarea.wa-output {
+      min-height: 220px;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+      direction: rtl;
+      text-align: right;
+      background: #f0fdf4;
+      border-color: #86efac;
+    }
+
+    input.rtl-input {
+      direction: rtl;
+      text-align: right;
+    }
+
     label.field-label {
       display: block;
       font-size: 13px;
       font-weight: 600;
       margin-bottom: 4px;
       color: #374151;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      width: 18px;
+      height: 18px;
+      margin: 0;
     }
 
     /* Alerts & Notices */
@@ -416,6 +456,14 @@
       font-size: 14px;
     }
 
+    .wa-export-box {
+      background: #ffffff;
+      border: 1px solid #86efac;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+
     .delta-pos { color: #047857; font-weight: 700; }
     .delta-neg { color: #b91c1c; font-weight: 700; }
     .delta-zero { color: #4b5563; }
@@ -456,6 +504,12 @@
       margin-bottom: 8px;
       background: #ffffff;
     }
+
+    .tpl-hint {
+      font-size: 11px;
+      color: #6b7280;
+      margin-top: 2px;
+    }
   </style>
 </head>
 <body>
@@ -463,23 +517,24 @@
     <!-- Global Fatal / Validation Error Banner -->
     <div id="globalErrorBox" class="error-box hidden"></div>
 
-    <!-- Top Card: Title, Acting As, Cloud Sync -->
+    <!-- Top Card: Title & Acting As (Cloud Sync hidden in Local Only mode) -->
     <div class="card">
       <div class="row-between" style="margin-bottom: 10px;">
         <h1>WhatsApp Points Scorer</h1>
         <div class="row-inline">
-          <span id="payloadSizePill" class="pill">0.0 KB / 32 KB</span>
-          <span id="syncStatusPill" class="pill">Local Only</span>
+          <span id="localStoragePill" class="pill">Local Only</span>
+          <span id="payloadSizePill" class="pill hidden">0.0 KB / 32 KB</span>
+          <span id="syncStatusPill" class="pill hidden">Local Only</span>
         </div>
       </div>
 
-      <div class="row-inline" style="margin-bottom: 10px;">
+      <div class="row-inline">
         <label for="selectActor" style="font-size: 14px; font-weight: 700; white-space: nowrap;">Acting As:</label>
         <select id="selectActor" style="flex: 1;"></select>
       </div>
 
-      <!-- Collapsible JsonStorage.net Cloud Sync -->
-      <details id="syncDetails">
+      <!-- Hidden Cloud Sync (preserved for future use) -->
+      <details id="syncDetails" class="hidden" style="margin-top: 10px;">
         <summary>
           <span>Cloud Sync (JsonStorage.net)</span>
           <span id="syncLastTime" class="muted" style="font-weight: 400;">Not connected</span>
@@ -571,10 +626,20 @@
       <div class="actions-grid">
         <button type="button" id="btnPreview">Preview Results</button>
         <button type="button" id="btnSaveRound" class="primary">Save Round</button>
-        <button type="button" id="btnCopySummary">Copy WhatsApp Summary</button>
+        <button type="button" id="btnCopyHebrewSummary" class="whatsapp" style="grid-column: 1 / -1;">Copy WhatsApp Message (עברית)</button>
+        <button type="button" id="btnCopySummary">Copy Detailed Breakdown</button>
         <button type="button" id="btnUndoRound" class="danger">Undo Last Round</button>
       </div>
       <div id="actionFeedback" class="muted" style="margin-top: 8px;"></div>
+
+      <!-- Formatted Hebrew WhatsApp Export Box (Editable Copy-Paste) -->
+      <div id="waExportContainer" class="wa-export-box hidden">
+        <div class="row-between" style="margin-bottom: 8px;">
+          <strong style="font-size: 14px;">WhatsApp Message Preview (Ready to Copy-Paste)</strong>
+          <button type="button" id="btnCopyFromBox" class="whatsapp small">Copy Text</button>
+        </div>
+        <textarea id="waExportTextarea" class="wa-output" aria-label="Formatted WhatsApp Message"></textarea>
+      </div>
 
       <!-- Live Preview Output -->
       <div id="previewContainer" class="preview-box hidden"></div>
@@ -630,6 +695,106 @@
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; width: 100%;">
 
+          <!-- Editable Hebrew WhatsApp Templates -->
+          <details id="templatesDetails">
+            <summary><span>WhatsApp Message Templates (עריכת ניסוחים)</span></summary>
+            <div class="stack" style="margin-top: 10px;">
+              <div class="muted">
+                Edit how emoji battles, collisions, and events appear in the Hebrew WhatsApp message.
+              </div>
+
+              <label class="checkbox-row">
+                <input type="checkbox" id="chkWaIncludeBank">
+                <span>Include Prize Bank (קופה) line in WhatsApp message</span>
+              </label>
+
+              <label class="checkbox-row">
+                <input type="checkbox" id="chkWaIncludeScores">
+                <span>Include updated standings at bottom of WhatsApp message</span>
+              </label>
+
+              <div>
+                <label class="field-label" for="tpl_clouds">Clouds Collision (😶‍🌫️)</label>
+                <input type="text" id="tpl_clouds" class="rtl-input" data-tpl="clouds">
+                <div class="tpl-hint">Placeholders: {names}, {emoji}</div>
+              </div>
+
+              <div>
+                <label class="field-label" for="tpl_hat">Top Hat Collision (🎩)</label>
+                <input type="text" id="tpl_hat" class="rtl-input" data-tpl="hat">
+                <div class="tpl-hint">Placeholders: {names}, {emoji}</div>
+              </div>
+
+              <div>
+                <label class="field-label" for="tpl_skull">Skull Collision (💀)</label>
+                <input type="text" id="tpl_skull" class="rtl-input" data-tpl="skull">
+                <div class="tpl-hint">Placeholders: {names}, {emoji}</div>
+              </div>
+
+              <div>
+                <label class="field-label" for="tpl_fire">Fire Collision (🔥)</label>
+                <input type="text" id="tpl_fire" class="rtl-input" data-tpl="fire">
+                <div class="tpl-hint">Placeholders: {names}, {emoji}</div>
+              </div>
+
+              <div>
+                <label class="field-label" for="tpl_rpsRockScissors">RPS: Rock beats Scissors (🪨 &gt; ✂️)</label>
+                <input type="text" id="tpl_rpsRockScissors" class="rtl-input" data-tpl="rpsRockScissors">
+                <div class="tpl-hint">Placeholders: {winners}, {losers}</div>
+              </div>
+
+              <div>
+                <label class="field-label" for="tpl_rpsScissorsPaper">RPS: Scissors beats Paper (✂️ &gt; 📃)</label>
+                <input type="text" id="tpl_rpsScissorsPaper" class="rtl-input" data-tpl="rpsScissorsPaper">
+                <div class="tpl-hint">Placeholders: {winners}, {losers}</div>
+              </div>
+
+              <div>
+                <label class="field-label" for="tpl_rpsPaperRock">RPS: Paper beats Rock (📃 &gt; 🪨)</label>
+                <input type="text" id="tpl_rpsPaperRock" class="rtl-input" data-tpl="rpsPaperRock">
+                <div class="tpl-hint">Placeholders: {winners}, {losers}</div>
+              </div>
+
+              <div>
+                <label class="field-label" for="tpl_rpsTriangle">RPS: 3-Way Triangle (-500)</label>
+                <input type="text" id="tpl_rpsTriangle" class="rtl-input" data-tpl="rpsTriangle">
+                <div class="tpl-hint">Placeholders: {names}</div>
+              </div>
+
+              <div>
+                <label class="field-label" for="tpl_magnetSteal">Magnet Steal (🧲 steals 350)</label>
+                <input type="text" id="tpl_magnetSteal" class="rtl-input" data-tpl="magnetSteal">
+                <div class="tpl-hint">Placeholders: {winner}, {targets}, {amount}</div>
+              </div>
+
+              <div>
+                <label class="field-label" for="tpl_magnetMiss">Magnet Miss (🧲 -500)</label>
+                <input type="text" id="tpl_magnetMiss" class="rtl-input" data-tpl="magnetMiss">
+                <div class="tpl-hint">Placeholders: {names}</div>
+              </div>
+
+              <div>
+                <label class="field-label" for="tpl_magnetCollision">Magnet Collision (🧲 -1,000)</label>
+                <input type="text" id="tpl_magnetCollision" class="rtl-input" data-tpl="magnetCollision">
+                <div class="tpl-hint">Placeholders: {names}</div>
+              </div>
+
+              <div>
+                <label class="field-label" for="tpl_impProx">Imp Proximity Penalty (-500)</label>
+                <input type="text" id="tpl_impProx" class="rtl-input" data-tpl="impProx">
+                <div class="tpl-hint">Placeholders: {names}, {imp}</div>
+              </div>
+
+              <div class="row-inline">
+                <button type="button" id="btnSaveTemplates" class="primary" style="flex: 1;">Save Templates</button>
+                <button type="button" id="btnResetTemplates">Reset Defaults</button>
+              </div>
+              <div id="templatesFeedback" class="muted"></div>
+            </div>
+          </details>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; width: 100%;">
+
           <div>
             <h3>Offline Snapshot &amp; JSON Backup</h3>
             <div class="stack">
@@ -662,18 +827,35 @@
       'use strict';
 
       // =========================================================================
-      // GITHUB PAGES AUTO-SYNC CONFIGURATION (JsonStorage.net)
-      // 1. Open this page, expand "Cloud Sync (JsonStorage.net)", and tap
-      //    "Create New Sync Room".
-      // 2. Copy the generated https://api.jsonstorage.net/v1/json/... URL and
-      //    paste it inside the quotes below, then commit index.html to GitHub.
+      // MODE CONFIGURATION
+      // Cloud sync is intentionally hidden/disabled for now (Local Only mode).
+      // Browser localStorage supports ~5 MB, with no 32 KB server cap.
       // =========================================================================
+      const ENABLE_CLOUD_SYNC = false;
       const DEFAULT_JSONSTORAGE_URL = "";
 
       const STORAGE_KEY = 'wa_points_scorer_v3';
       const CLOUD_URL_KEY = 'wa_points_scorer_cloud_url_v3';
       const ACTOR_KEY = 'wa_points_scorer_actor_v3';
-      const TRIM_THRESHOLD_BYTES = 29696; // 29 KB auto-trim threshold (32 KB hard limit)
+      const TRIM_THRESHOLD_BYTES = 29696; // Only relevant if JsonStorage.net cloud sync is re-enabled
+
+      // =========================================================================
+      // DEFAULT HEBREW WHATSAPP MESSAGE TEMPLATES (EDITABLE IN SETTINGS)
+      // =========================================================================
+      const DEFAULT_TEMPLATES = {
+        clouds: '{names} עלו לשמיים עם {emoji}!',
+        hat: '{names} נעלמו בתוך הכובע {emoji}!',
+        skull: '{names} הפכו לגולגולת {emoji}!',
+        fire: '{names} נשרפו ב{emoji}!',
+        rpsRockScissors: '{winners} שבחר 🪨 שבר את {losers} שבחר ✂️!',
+        rpsScissorsPaper: '{winners} שבחר ✂️ גזר את {losers} שבחר 📃!',
+        rpsPaperRock: '{winners} שבחר 📃 עטף את {losers} שבחר 🪨!',
+        rpsTriangle: 'משולש אבן-נייר-מספריים! {names} הפסידו 500-!',
+        magnetSteal: '{winner} עם 🧲 מגנט 350 מ{targets} (סה"כ +{amount})!',
+        magnetMiss: '{names} בחר 🧲 אבל לא היה ממי לגנוב (500-)!',
+        magnetCollision: '{names} נדבקו אחד לשני עם 🧲 (1,000-)!',
+        impProx: 'קרוב לאימפוסטר (500-): {names}!'
+      };
 
       // =========================================================================
       // EMOJI DEFINITIONS & CUSTOM INLINE SVGS (8 OPTIONS / 3 GROUPS)
@@ -802,13 +984,28 @@
           settings: {
             maxNumber: 99,
             impPayoutMode: 'bonuses',
-            prizeBankTiming: 'afterLosses'
+            prizeBankTiming: 'afterLosses',
+            waIncludeBank: true,
+            waIncludeScores: false,
+            templates: { ...DEFAULT_TEMPLATES }
           },
           history: [],
           auditLog: [],
           rev: 0,
           updatedAt: Date.now()
         };
+      }
+
+      function normalizeTemplates(rawTpl) {
+        const out = { ...DEFAULT_TEMPLATES };
+        if (rawTpl && typeof rawTpl === 'object') {
+          Object.keys(DEFAULT_TEMPLATES).forEach(k => {
+            if (typeof rawTpl[k] === 'string' && rawTpl[k].trim()) {
+              out[k] = rawTpl[k].trim();
+            }
+          });
+        }
+        return out;
       }
 
       function normalizeState(raw) {
@@ -830,9 +1027,13 @@
         const slot = (raw.slot === '20:00') ? '20:00' : '10:00';
         const roundNumber = (typeof raw.roundNumber === 'number' && raw.roundNumber >= 1) ? Math.floor(raw.roundNumber) : 1;
 
-        const maxNumber = (raw.settings && raw.settings.maxNumber === 999) ? 999 : 99;
-        const impPayoutMode = (raw.settings && raw.settings.impPayoutMode === 'net') ? 'net' : 'bonuses';
-        const prizeBankTiming = (raw.settings && raw.settings.prizeBankTiming === 'beforeLosses') ? 'beforeLosses' : 'afterLosses';
+        const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+        const maxNumber = s.maxNumber === 999 ? 999 : 99;
+        const impPayoutMode = s.impPayoutMode === 'net' ? 'net' : 'bonuses';
+        const prizeBankTiming = s.prizeBankTiming === 'beforeLosses' ? 'beforeLosses' : 'afterLosses';
+        const waIncludeBank = typeof s.waIncludeBank === 'boolean' ? s.waIncludeBank : true;
+        const waIncludeScores = typeof s.waIncludeScores === 'boolean' ? s.waIncludeScores : false;
+        const templates = normalizeTemplates(s.templates);
 
         const history = Array.isArray(raw.history) ? raw.history : [];
         const auditLog = Array.isArray(raw.auditLog) ? raw.auditLog : [];
@@ -845,7 +1046,14 @@
           day,
           slot,
           roundNumber,
-          settings: { maxNumber, impPayoutMode, prizeBankTiming },
+          settings: {
+            maxNumber,
+            impPayoutMode,
+            prizeBankTiming,
+            waIncludeBank,
+            waIncludeScores,
+            templates
+          },
           history,
           auditLog,
           rev,
@@ -933,6 +1141,7 @@
       }
 
       function initCloudUrl() {
+        if (!ENABLE_CLOUD_SYNC) return false;
         let fromParam = false;
         try {
           const params = new URLSearchParams(window.location.search);
@@ -969,10 +1178,15 @@
       }
 
       function updatePayloadSizeIndicator() {
-        const pill = document.getElementById('payloadSizePill');
-        if (!pill) return;
+        const localPill = document.getElementById('localStoragePill');
         const kb = (getStateByteSize(state) / 1024).toFixed(1);
-        pill.textContent = `${kb} KB / 32 KB`;
+        if (localPill) {
+          localPill.textContent = `Local (${kb} KB)`;
+        }
+        const pill = document.getElementById('payloadSizePill');
+        if (pill && ENABLE_CLOUD_SYNC) {
+          pill.textContent = `${kb} KB / 32 KB`;
+        }
       }
 
       function showGlobalError(msg) {
@@ -1012,6 +1226,7 @@
       }
 
       function updateSyncStatus(pillText, detailText, mode) {
+        if (!ENABLE_CLOUD_SYNC) return;
         const pill = document.getElementById('syncStatusPill');
         const lastEl = document.getElementById('syncLastTime');
         const copyBtn = document.getElementById('btnCopySyncLink');
@@ -1028,13 +1243,13 @@
         state.updatedAt = Date.now();
         safeSetStorage(STORAGE_KEY, JSON.stringify(state));
         updatePayloadSizeIndicator();
-        if (cloudUrl && !skipCloudPush) {
+        if (ENABLE_CLOUD_SYNC && cloudUrl && !skipCloudPush) {
           pushToJsonStorage(false);
         }
       }
 
       // =========================================================================
-      // JSONSTORAGE.NET CLOUD AUTOSYNC
+      // JSONSTORAGE.NET CLOUD AUTOSYNC (DISABLED WHILE ENABLE_CLOUD_SYNC = false)
       // =========================================================================
       function enforceSizeLimitBeforePush() {
         let trimmed = 0;
@@ -1049,7 +1264,7 @@
       }
 
       async function createSyncRoom() {
-        if (isSyncing) return;
+        if (!ENABLE_CLOUD_SYNC || isSyncing) return;
         const fb = document.getElementById('syncFeedback');
         isSyncing = true;
         updateSyncStatus('Syncing...', 'Creating room...', '');
@@ -1076,7 +1291,7 @@
 
           const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           updateSyncStatus('Synced', 'Synced ' + t, 'synced');
-          if (fb) fb.textContent = 'Room created! Tap "Copy Sync Room Link" to share with players, or paste the URL into DEFAULT_JSONSTORAGE_URL in GitHub.';
+          if (fb) fb.textContent = 'Room created!';
           renderAuditLog();
         } catch (e) {
           updateSyncStatus('Sync Error', 'Create failed', 'error');
@@ -1087,7 +1302,7 @@
       }
 
       async function pullFromJsonStorage(silent) {
-        if (!cloudUrl || isSyncing) return;
+        if (!ENABLE_CLOUD_SYNC || !cloudUrl || isSyncing) return;
         const fb = document.getElementById('syncFeedback');
         isSyncing = true;
         if (!silent) updateSyncStatus('Syncing...', 'Pulling...', '');
@@ -1119,7 +1334,7 @@
       }
 
       async function pushToJsonStorage(forcePush) {
-        if (!cloudUrl || isSyncing) return;
+        if (!ENABLE_CLOUD_SYNC || !cloudUrl || isSyncing) return;
         const fb = document.getElementById('syncFeedback');
         isSyncing = true;
         updateSyncStatus('Syncing...', 'Pushing...', '');
@@ -1139,7 +1354,7 @@
                 renderAll();
                 const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
                 updateSyncStatus('Synced', 'Conflict resolved ' + t, 'synced');
-                showSyncNotice('Another player saved a newer update first. Pulled their latest version instead of overwriting. Please review and re-apply your change if needed.');
+                showSyncNotice('Another player saved a newer update first. Pulled their latest version.');
                 return;
               }
             }
@@ -1167,7 +1382,7 @@
       }
 
       document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible' && cloudUrl) {
+        if (ENABLE_CLOUD_SYNC && document.visibilityState === 'visible' && cloudUrl) {
           if (Date.now() - lastSyncTimestamp > 60000) {
             pullFromJsonStorage(true);
           }
@@ -1175,7 +1390,7 @@
       });
 
       // =========================================================================
-      // EXACT SCORING ENGINE (UPDATED RULES: RETROACTIVE IMP, PRIZE BANK, MAGNET)
+      // EXACT SCORING ENGINE (RETROACTIVE IMP, PRIZE BANK, MAGNET)
       // =========================================================================
       function calculateRound() {
         const maxNum = state.settings.maxNumber;
@@ -1279,7 +1494,7 @@
         const totalWinnersPre = rpsWinners.reduce((sum, e) => sum + e.oldScore, 0);
         const totalLosersPre = rpsLosers.reduce((sum, e) => sum + e.oldScore, 0);
 
-        // Pass 1: Penalties, Halving, Bank Contributions, and Direct Bonuses (excluding Prize Bank payout)
+        // Pass 1: Penalties, Halving, Bank Contributions, and Direct Bonuses
         const records = entries.map(e => {
           const notes = [];
           if (e.absent) {
@@ -1396,10 +1611,8 @@
           if (!halved) {
             postPenaltyScore = Math.max(0, e.oldScore - totalPenalties);
             const totalActualLost = e.oldScore - postPenaltyScore;
-            // Transferred RPS losses do not enter the Prize Bank
             bankContrib = Math.max(0, totalActualLost - rpsLoss);
           } else {
-            // Bank of 4 and RPS are mutually exclusive, so rpsLoss === 0 here
             postPenaltyScore = Math.ceil(Math.max(0, e.oldScore - bankPenalties) / 2);
             bankContrib = e.oldScore - postPenaltyScore;
           }
@@ -1430,7 +1643,11 @@
         const nearHitters = activeNonImpRecords.filter(r => r.dist === 1);
 
         let prizeBankPaid = 0;
+        let bankPayoutType = null;
+        let bankPayoutWinners = [];
         if (exactHitters.length > 0) {
+          bankPayoutType = 'exact';
+          bankPayoutWinners = exactHitters.map(r => r.name);
           if (availablePot > 0) {
             const share = Math.ceil(availablePot / exactHitters.length);
             prizeBankPaid = availablePot;
@@ -1442,6 +1659,8 @@
             exactHitters.forEach(r => r.notes.push('Exact Avg (Bank 0)'));
           }
         } else if (nearHitters.length > 0) {
+          bankPayoutType = 'near';
+          bankPayoutWinners = nearHitters.map(r => r.name);
           if (availablePot > 0) {
             const halfPot = Math.ceil(availablePot / 2);
             const share = Math.ceil(halfPot / nearHitters.length);
@@ -1510,8 +1729,203 @@
           roundBankAdded,
           prizeBankPaid,
           prizeBankAfter,
+          bankPayoutType,
+          bankPayoutWinners,
           records
         };
+      }
+
+      // =========================================================================
+      // HEBREW WHATSAPP MESSAGE BUILDER
+      // =========================================================================
+      function formatHebrewList(names) {
+        if (!names || names.length === 0) return 'אף אחד';
+        if (names.length === 1) return names[0];
+        if (names.length === 2) return `${names[0]} ו${names[1]}`;
+        return `${names.slice(0, -1).join(', ')} ו${names[names.length - 1]}`;
+      }
+
+      function fillTemplate(tpl, vars) {
+        return String(tpl || '').replace(/\{(\w+)\}/g, function (_, key) {
+          return vars[key] !== undefined ? String(vars[key]) : `{${key}}`;
+        });
+      }
+
+      function buildHebrewWhatsAppMessage(calc) {
+        const t = normalizeTemplates(state.settings.templates);
+        const records = Array.isArray(calc.records) ? calc.records : [];
+        const active = records.filter(r => !r.absent);
+        const absent = records.filter(r => r.absent);
+        const activeNonImp = active.filter(r => !r.isImp);
+        const impRec = active.find(r => r.isImp) || null;
+
+        const lines = [];
+        lines.push('*תוצאות:*');
+        lines.push('');
+
+        // Imposter section
+        if (impRec) {
+          lines.push(`אימפוסטר 🗡️: ${impRec.name}`);
+          const proxVictims = activeNonImp
+            .filter(r => Math.abs(impRec.number - r.number) <= 2)
+            .map(r => r.name);
+          if (proxVictims.length > 0) {
+            lines.push(fillTemplate(t.impProx, {
+              names: formatHebrewList(proxVictims),
+              imp: impRec.name
+            }));
+          }
+        } else {
+          lines.push('אימפוסטר 🗡️: אין!');
+        }
+        lines.push('');
+
+        // Sum & Remainder section
+        lines.push(`- סכום 🧮: ${calc.S}`);
+        lines.push(`- שארית 🥮: ${calc.rem}`);
+        const remWinners = activeNonImp
+          .filter(r => r.remainder === calc.rem)
+          .map(r => r.name);
+        if (remWinners.length > 0) {
+          lines.push(`לכן צדקו: ${formatHebrewList(remWinners)}!`);
+        } else {
+          lines.push('לכן צדקו: אף אחד!');
+        }
+        lines.push('');
+
+        // Average section
+        lines.push(`- ממוצע 📊: ${calc.A}`);
+        if (active.length === 0) {
+          lines.push('לכן הכי קרוב: אף אחד!');
+        } else {
+          const dists = active.map(r => (typeof r.dist === 'number' ? r.dist : Math.abs(r.number - calc.A)));
+          const minDist = Math.min(...dists);
+          const closestActive = active.filter(r => (typeof r.dist === 'number' ? r.dist : Math.abs(r.number - calc.A)) === minDist);
+          const closestNonImp = closestActive.filter(r => !r.isImp);
+
+          if (closestActive.length === 1 && !closestActive[0].isImp) {
+            lines.push(`לכן הכי קרוב: ${closestActive[0].name}!`);
+          } else if (closestNonImp.length >= 2) {
+            lines.push(`תיקו על הכי קרוב (1,000-): ${formatHebrewList(closestNonImp.map(r => r.name))}!`);
+          } else if (closestActive.length === 1 && closestActive[0].isImp) {
+            lines.push(`לכן הכי קרוב: אף אחד! (${closestActive[0].name} הוא האימפוסטר)`);
+          } else {
+            lines.push(`תיקו על הכי קרוב עם האימפוסטר!`);
+          }
+        }
+
+        // Prize Bank payout / status
+        if (calc.bankPayoutType === 'exact' && calc.prizeBankPaid > 0) {
+          lines.push(`בול בממוצע! ${formatHebrewList(calc.bankPayoutWinners)} לקח את כל הקופה (+${calc.prizeBankPaid})! 🏦`);
+        } else if (calc.bankPayoutType === 'near' && calc.prizeBankPaid > 0) {
+          lines.push(`מרחק 1 מהממוצע! ${formatHebrewList(calc.bankPayoutWinners)} לקח חצי מהקופה (+${calc.prizeBankPaid})! 🏦`);
+        }
+        if (state.settings.waIncludeBank && typeof calc.prizeBankAfter === 'number') {
+          lines.push(`- קופה 🏦: ${calc.prizeBankAfter}`);
+        }
+        lines.push('');
+
+        // Emoji Collisions & Battles
+        lines.push('- התנגשויות באימוג\'ים 😈:');
+        const eventLines = [];
+
+        // 1. Bank of 4 collisions (2+ active players on same bank emoji)
+        const bankGroups = {};
+        active.forEach(r => {
+          const em = EMOJI_MAP[r.emoji];
+          if (em && em.group === 'bank') {
+            if (!bankGroups[r.emoji]) bankGroups[r.emoji] = [];
+            bankGroups[r.emoji].push(r);
+          }
+        });
+        ['clouds', 'hat', 'skull', 'fire'].forEach(id => {
+          const group = bankGroups[id] || [];
+          if (group.length >= 2) {
+            const em = EMOJI_MAP[id];
+            eventLines.push(fillTemplate(t[id], {
+              names: formatHebrewList(group.map(r => r.name)),
+              emoji: em.unicode
+            }));
+          }
+        });
+
+        // 2. RPS battles & triangle
+        const rpsActive = active.filter(r => EMOJI_MAP[r.emoji] && EMOJI_MAP[r.emoji].group === 'rps');
+        const rpsSymbols = [...new Set(rpsActive.map(r => r.emoji))];
+        if (rpsSymbols.length === 3) {
+          eventLines.push(fillTemplate(t.rpsTriangle, {
+            names: formatHebrewList(rpsActive.map(r => r.name))
+          }));
+        } else if (rpsSymbols.length === 2) {
+          const hasRock = rpsSymbols.includes('rock');
+          const hasPaper = rpsSymbols.includes('paper');
+          const hasScissors = rpsSymbols.includes('scissors');
+          let winSym = null;
+          let tplKey = null;
+          if (hasRock && hasScissors) { winSym = 'rock'; tplKey = 'rpsRockScissors'; }
+          else if (hasScissors && hasPaper) { winSym = 'scissors'; tplKey = 'rpsScissorsPaper'; }
+          else if (hasPaper && hasRock) { winSym = 'paper'; tplKey = 'rpsPaperRock'; }
+
+          if (winSym && tplKey) {
+            const winners = rpsActive.filter(r => r.emoji === winSym).map(r => r.name);
+            const losers = rpsActive.filter(r => r.emoji !== winSym).map(r => r.name);
+            eventLines.push(fillTemplate(t[tplKey], {
+              winners: formatHebrewList(winners),
+              losers: formatHebrewList(losers)
+            }));
+          }
+        }
+
+        // 3. Magnet events
+        const magnetActive = active.filter(r => EMOJI_MAP[r.emoji] && EMOJI_MAP[r.emoji].group === 'magnet');
+        if (magnetActive.length >= 2) {
+          eventLines.push(fillTemplate(t.magnetCollision, {
+            names: formatHebrewList(magnetActive.map(r => r.name))
+          }));
+        } else if (magnetActive.length === 1 && !magnetActive[0].isImp) {
+          const bankSoloNonImp = activeNonImp.filter(
+            r => EMOJI_MAP[r.emoji] && EMOJI_MAP[r.emoji].group === 'bank' && (bankGroups[r.emoji] || []).length === 1
+          );
+          if (bankSoloNonImp.length > 0) {
+            eventLines.push(fillTemplate(t.magnetSteal, {
+              winner: magnetActive[0].name,
+              targets: formatHebrewList(bankSoloNonImp.map(r => r.name)),
+              amount: 350 * bankSoloNonImp.length
+            }));
+          } else {
+            eventLines.push(fillTemplate(t.magnetMiss, {
+              names: magnetActive[0].name
+            }));
+          }
+        }
+
+        if (eventLines.length > 0) {
+          eventLines.forEach(line => lines.push(line));
+        } else {
+          lines.push('אין!');
+        }
+        lines.push('');
+
+        // Absent players
+        lines.push('נעדרים 🪦:');
+        if (absent.length === 0) {
+          lines.push('אין!');
+        } else {
+          lines.push(`${formatHebrewList(absent.map(r => r.name))} (10-)`);
+        }
+
+        // Optional updated standings
+        if (state.settings.waIncludeScores) {
+          lines.push('');
+          lines.push('*ניקוד מעודכן 🏆:*');
+          const sorted = [...records].sort((a, b) => b.newScore - a.newScore);
+          sorted.forEach(r => {
+            const dStr = r.delta > 0 ? `+${r.delta}` : `${r.delta}`;
+            lines.push(`• ${r.name}: *${r.newScore}* (${dStr})`);
+          });
+        }
+
+        return lines.join('\n');
       }
 
       // =========================================================================
@@ -1669,11 +2083,24 @@
         }).join('');
       }
 
+      function renderWaExportBox(calc) {
+        const container = document.getElementById('waExportContainer');
+        const textarea = document.getElementById('waExportTextarea');
+        if (!calc) {
+          container.classList.add('hidden');
+          textarea.value = '';
+          return;
+        }
+        textarea.value = buildHebrewWhatsAppMessage(calc);
+        container.classList.remove('hidden');
+      }
+
       function renderPreview(calc) {
         const box = document.getElementById('previewContainer');
         if (!calc) {
           box.classList.add('hidden');
           box.innerHTML = '';
+          renderWaExportBox(null);
           return;
         }
 
@@ -1709,6 +2136,7 @@
           </div>
         `;
         box.classList.remove('hidden');
+        renderWaExportBox(calc);
       }
 
       function renderHistory() {
@@ -1718,7 +2146,7 @@
           list.innerHTML = '<div class="muted">No saved rounds yet.</div>';
           return;
         }
-        list.innerHTML = state.history.map(h => {
+        list.innerHTML = state.history.map((h, idx) => {
           const bankInfo = typeof h.prizeBankAfter === 'number'
             ? ` | Bank: ${h.prizeBankBefore} → ${h.prizeBankAfter}`
             : '';
@@ -1732,7 +2160,10 @@
             <div class="history-item">
               <div class="row-between">
                 <strong>Day ${h.day} (${esc(h.slot)}) — Round ${h.roundNumber}</strong>
-                <span class="muted">S=${h.S}, S%3=${h.rem}, A=${h.A}${esc(bankInfo)}</span>
+                <div class="row-inline">
+                  <span class="muted">S=${h.S}, S%3=${h.rem}, A=${h.A}${esc(bankInfo)}</span>
+                  <button type="button" class="small" data-copy-history-he="${idx}">Copy WA (עברית)</button>
+                </div>
               </div>
               ${lines}
             </div>
@@ -1759,6 +2190,15 @@
         document.getElementById('selectMaxNumber').value = String(state.settings.maxNumber);
         document.getElementById('selectImpMode').value = state.settings.impPayoutMode;
         document.getElementById('selectPrizeBankTiming').value = state.settings.prizeBankTiming;
+        document.getElementById('chkWaIncludeBank').checked = Boolean(state.settings.waIncludeBank);
+        document.getElementById('chkWaIncludeScores').checked = Boolean(state.settings.waIncludeScores);
+
+        const tpls = normalizeTemplates(state.settings.templates);
+        Object.keys(DEFAULT_TEMPLATES).forEach(k => {
+          const el = document.querySelector(`input[data-tpl="${k}"]`);
+          if (el) el.value = tpls[k];
+        });
+
         document.getElementById('inputCloudUrl').value = cloudUrl;
         document.getElementById('btnCopySyncLink').disabled = !cloudUrl;
         document.getElementById('btnUndoRound').disabled = state.history.length === 0;
@@ -1777,9 +2217,12 @@
       }
 
       // =========================================================================
-      // CLIPBOARD & WHATSAPP SUMMARY
+      // CLIPBOARD & DETAILED WHATSAPP SUMMARY
       // =========================================================================
       function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(function () {});
+        }
         const ta = document.createElement('textarea');
         ta.value = text;
         ta.style.position = 'fixed';
@@ -1815,6 +2258,14 @@
         lines.push('');
         lines.push(`_${calc.impMathText}_`);
         return lines.join('\n');
+      }
+
+      function getActiveCalcForExport() {
+        const calc = calculateRound();
+        if (!calc.error) return calc;
+        if (lastPreviewCalc) return lastPreviewCalc;
+        if (state.history.length > 0) return state.history[0];
+        return null;
       }
 
       // =========================================================================
@@ -1886,7 +2337,7 @@
           }
           lastPreviewCalc = calc;
           renderPreview(calc);
-          document.getElementById('actionFeedback').textContent = 'Preview updated.';
+          document.getElementById('actionFeedback').textContent = 'Preview & WhatsApp message updated.';
         });
 
         // Save Round
@@ -1944,24 +2395,59 @@
           document.getElementById('actionFeedback').textContent = `Saved Day ${calc.day} (${calc.slot})!`;
         });
 
-        // Copy WhatsApp Summary
+        // Copy Formatted Hebrew WhatsApp Message
+        document.getElementById('btnCopyHebrewSummary').addEventListener('click', function () {
+          showRoundError('');
+          const calc = getActiveCalcForExport();
+          if (!calc) {
+            showRoundError('Fill in a round or save a round first to export a WhatsApp message.');
+            return;
+          }
+          renderWaExportBox(calc);
+          const msg = document.getElementById('waExportTextarea').value;
+          const ok = copyText(msg);
+          document.getElementById('actionFeedback').textContent = ok
+            ? 'Hebrew WhatsApp message copied to clipboard!'
+            : 'Message ready in the green box below — select and copy.';
+        });
+
+        // Copy directly from the editable green WhatsApp preview box
+        document.getElementById('btnCopyFromBox').addEventListener('click', function () {
+          const msg = document.getElementById('waExportTextarea').value;
+          if (!msg) return;
+          const ok = copyText(msg);
+          document.getElementById('actionFeedback').textContent = ok
+            ? 'Copied WhatsApp message from preview box!'
+            : 'Could not copy automatically — select text manually.';
+        });
+
+        // Copy Detailed Breakdown Summary
         document.getElementById('btnCopySummary').addEventListener('click', function () {
           showRoundError('');
-          let calc = calculateRound();
-          if (calc.error) {
-            if (lastPreviewCalc) {
-              calc = lastPreviewCalc;
-            } else if (state.history.length > 0) {
-              calc = state.history[0];
-            } else {
-              showRoundError('Fill in a round or save a round first to copy a summary.');
-              return;
-            }
+          const calc = getActiveCalcForExport();
+          if (!calc) {
+            showRoundError('Fill in a round or save a round first to copy a summary.');
+            return;
           }
           const ok = copyText(buildWhatsAppSummary(calc));
           document.getElementById('actionFeedback').textContent = ok
-            ? 'WhatsApp summary copied to clipboard!'
+            ? 'Detailed breakdown copied to clipboard!'
             : 'Could not copy automatically.';
+        });
+
+        // Copy Hebrew WA message directly from any past History item
+        document.getElementById('historyList').addEventListener('click', function (e) {
+          const btn = e.target.closest('button[data-copy-history-he]');
+          if (!btn) return;
+          const idx = parseInt(btn.getAttribute('data-copy-history-he'), 10);
+          const item = state.history[idx];
+          if (!item) return;
+          renderWaExportBox(item);
+          const msg = document.getElementById('waExportTextarea').value;
+          const ok = copyText(msg);
+          document.getElementById('actionFeedback').textContent = ok
+            ? `Copied Hebrew WhatsApp message for Day ${item.day} (${item.slot})!`
+            : `Loaded Day ${item.day} (${item.slot}) into the WhatsApp preview box.`;
         });
 
         // Undo Last Round
@@ -2033,48 +2519,43 @@
           document.getElementById('quickEditPanel').classList.add('hidden');
         });
 
-        // Cloud Sync Buttons
-        document.getElementById('btnCreateSyncRoom').addEventListener('click', createSyncRoom);
+        // Cloud Sync Buttons (kept wired only if ENABLE_CLOUD_SYNC is turned back on)
+        if (ENABLE_CLOUD_SYNC) {
+          document.getElementById('btnCreateSyncRoom').addEventListener('click', createSyncRoom);
 
-        document.getElementById('btnCopySyncLink').addEventListener('click', function () {
-          if (!cloudUrl) return;
-          const base = window.location.href.split('#')[0].split('?')[0];
-          const link = base + '?sync=' + encodeURIComponent(cloudUrl);
-          const ok = copyText(link);
-          document.getElementById('syncFeedback').textContent = ok
-            ? 'Sync Room Link copied! Share it in WhatsApp.'
-            : 'Could not copy automatically.';
-        });
+          document.getElementById('btnCopySyncLink').addEventListener('click', function () {
+            if (!cloudUrl) return;
+            const base = window.location.href.split('#')[0].split('?')[0];
+            const link = base + '?sync=' + encodeURIComponent(cloudUrl);
+            const ok = copyText(link);
+            document.getElementById('syncFeedback').textContent = ok
+              ? 'Sync Room Link copied!'
+              : 'Could not copy automatically.';
+          });
 
-        document.getElementById('btnConnectCloud').addEventListener('click', function () {
-          const val = document.getElementById('inputCloudUrl').value.trim();
-          if (!val) {
-            document.getElementById('syncFeedback').textContent = 'Paste a JsonStorage.net URL first, or tap Create New Sync Room.';
-            return;
-          }
-          cloudUrl = val;
-          safeSetStorage(CLOUD_URL_KEY, cloudUrl);
-          showSyncNotice('');
-          pullFromJsonStorage(false);
-        });
+          document.getElementById('btnConnectCloud').addEventListener('click', function () {
+            const val = document.getElementById('inputCloudUrl').value.trim();
+            if (!val) return;
+            cloudUrl = val;
+            safeSetStorage(CLOUD_URL_KEY, cloudUrl);
+            showSyncNotice('');
+            pullFromJsonStorage(false);
+          });
 
-        document.getElementById('btnSyncNow').addEventListener('click', function () {
-          if (!cloudUrl) {
-            document.getElementById('syncFeedback').textContent = 'Connect to a Sync Room first.';
-            return;
-          }
-          showSyncNotice('');
-          pullFromJsonStorage(false);
-        });
+          document.getElementById('btnSyncNow').addEventListener('click', function () {
+            if (!cloudUrl) return;
+            showSyncNotice('');
+            pullFromJsonStorage(false);
+          });
 
-        document.getElementById('btnDisconnectCloud').addEventListener('click', function () {
-          cloudUrl = '';
-          safeRemoveStorage(CLOUD_URL_KEY);
-          document.getElementById('inputCloudUrl').value = '';
-          updateSyncStatus('Local Only', 'Not connected', '');
-          showSyncNotice('');
-          document.getElementById('syncFeedback').textContent = 'Disconnected. Using Local Only mode.';
-        });
+          document.getElementById('btnDisconnectCloud').addEventListener('click', function () {
+            cloudUrl = '';
+            safeRemoveStorage(CLOUD_URL_KEY);
+            document.getElementById('inputCloudUrl').value = '';
+            updateSyncStatus('Local Only', 'Not connected', '');
+            showSyncNotice('');
+          });
+        }
 
         // Settings
         document.getElementById('selectMaxNumber').addEventListener('change', function () {
@@ -2105,6 +2586,44 @@
             saveState(false);
             renderAll();
           }
+        });
+
+        // WhatsApp Template Settings
+        document.getElementById('chkWaIncludeBank').addEventListener('change', function () {
+          state.settings.waIncludeBank = this.checked;
+          saveState(false);
+          if (lastPreviewCalc) renderWaExportBox(lastPreviewCalc);
+        });
+
+        document.getElementById('chkWaIncludeScores').addEventListener('change', function () {
+          state.settings.waIncludeScores = this.checked;
+          saveState(false);
+          if (lastPreviewCalc) renderWaExportBox(lastPreviewCalc);
+        });
+
+        document.getElementById('btnSaveTemplates').addEventListener('click', function () {
+          const updated = { ...DEFAULT_TEMPLATES };
+          Object.keys(DEFAULT_TEMPLATES).forEach(k => {
+            const el = document.querySelector(`input[data-tpl="${k}"]`);
+            if (el && el.value.trim()) {
+              updated[k] = el.value.trim();
+            }
+          });
+          state.settings.templates = updated;
+          addAudit('Setting', 'Updated WhatsApp message templates');
+          saveState(false);
+          renderSettings();
+          if (lastPreviewCalc) renderWaExportBox(lastPreviewCalc);
+          document.getElementById('templatesFeedback').textContent = 'Templates saved!';
+        });
+
+        document.getElementById('btnResetTemplates').addEventListener('click', function () {
+          state.settings.templates = { ...DEFAULT_TEMPLATES };
+          addAudit('Setting', 'Reset WhatsApp message templates to defaults');
+          saveState(false);
+          renderSettings();
+          if (lastPreviewCalc) renderWaExportBox(lastPreviewCalc);
+          document.getElementById('templatesFeedback').textContent = 'Templates reset to default Hebrew phrasing.';
         });
 
         // Offline Snapshot & JSON Backup
@@ -2177,11 +2696,17 @@
           bindEvents();
           renderAll();
 
-          if (cloudUrl) {
-            updateSyncStatus('Syncing...', 'Connecting...', '');
-            pullFromJsonStorage(!fromParam);
-          } else {
-            updateSyncStatus('Local Only', 'Not connected', '');
+          if (ENABLE_CLOUD_SYNC) {
+            document.getElementById('syncDetails').classList.remove('hidden');
+            document.getElementById('payloadSizePill').classList.remove('hidden');
+            document.getElementById('syncStatusPill').classList.remove('hidden');
+            document.getElementById('localStoragePill').classList.add('hidden');
+            if (cloudUrl) {
+              updateSyncStatus('Syncing...', 'Connecting...', '');
+              pullFromJsonStorage(!fromParam);
+            } else {
+              updateSyncStatus('Local Only', 'Not connected', '');
+            }
           }
         } catch (err) {
           showGlobalError('Startup error: ' + (err && err.message ? err.message : String(err)));
