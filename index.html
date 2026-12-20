@@ -100,6 +100,13 @@
       color: #991b1b;
     }
 
+    .pill.bank {
+      background: #fefce8;
+      border-color: #facc15;
+      color: #854d0e;
+      font-weight: 700;
+    }
+
     .imp-badge {
       display: inline-block;
       font-size: 11px;
@@ -373,11 +380,24 @@
       gap: 6px;
     }
 
+    .emoji-grid-1 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
     .emoji-btn {
       min-height: 54px;
       padding: 6px 4px;
       font-size: 11px;
       font-weight: 600;
+    }
+
+    .emoji-btn.wide {
+      flex-direction: row;
+      min-height: 46px;
+      gap: 8px;
+      font-size: 13px;
     }
 
     .emoji-btn svg {
@@ -489,8 +509,11 @@
     <div class="card">
       <div class="row-between" style="margin-bottom: 8px;">
         <div>
-          <h2 style="margin: 0;">Live Standings</h2>
-          <div id="roundBanner" class="muted" style="margin-top: 2px;"></div>
+          <div class="row-inline" style="gap: 8px;">
+            <h2 style="margin: 0;">Live Standings</h2>
+            <span id="prizeBankPill" class="pill bank">Prize Bank: 0 pts</span>
+          </div>
+          <div id="roundBanner" class="muted" style="margin-top: 4px;"></div>
         </div>
         <button type="button" id="btnToggleQuickEdit" class="small">Edit Names / Scores</button>
       </div>
@@ -510,11 +533,11 @@
 
       <!-- Inline Quick Editor -->
       <div id="quickEditPanel" class="hidden" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb;">
-        <h3>Edit Players, Scores &amp; Current Imp</h3>
+        <h3>Edit Players, Scores &amp; Prize Bank</h3>
         <div id="quickEditList" class="stack"></div>
         <div style="margin-top: 10px;">
-          <label class="field-label" for="selectImpOverride">Current Imp</label>
-          <select id="selectImpOverride"></select>
+          <label class="field-label" for="inputPrizeBankOverride">Prize Bank (Accumulated Pot)</label>
+          <input type="number" inputmode="numeric" id="inputPrizeBankOverride" min="0">
         </div>
         <div class="row-inline" style="margin-top: 10px;">
           <button type="button" id="btnSaveQuickEdit" class="primary" style="flex: 1;">Save Changes</button>
@@ -535,6 +558,10 @@
             <option value="20:00">20:00</option>
           </select>
         </div>
+      </div>
+
+      <div class="muted" style="margin-bottom: 10px;">
+        Imp is determined retroactively (uniquely farthest from Avg A). Players within 2 of the Imp lose -500.
       </div>
 
       <div id="playerInputsContainer"></div>
@@ -593,6 +620,14 @@
             </select>
           </div>
 
+          <div>
+            <label class="field-label" for="selectPrizeBankTiming">Prize Bank Payout Timing</label>
+            <select id="selectPrizeBankTiming">
+              <option value="afterLosses">Add round losses to Bank before payout (default)</option>
+              <option value="beforeLosses">Pay from pre-round Bank, then add round losses</option>
+            </select>
+          </div>
+
           <hr style="border: none; border-top: 1px solid #e5e7eb; width: 100%;">
 
           <div>
@@ -641,7 +676,7 @@
       const TRIM_THRESHOLD_BYTES = 29696; // 29 KB auto-trim threshold (32 KB hard limit)
 
       // =========================================================================
-      // EMOJI DEFINITIONS & CUSTOM INLINE SVGS
+      // EMOJI DEFINITIONS & CUSTOM INLINE SVGS (8 OPTIONS / 3 GROUPS)
       // =========================================================================
       const EMOJIS = [
         {
@@ -732,6 +767,17 @@
             <circle cx="10" cy="11" r="4.5" fill="none" stroke="#DC2626" stroke-width="2.4"/>
             <circle cx="10" cy="25" r="4.5" fill="none" stroke="#DC2626" stroke-width="2.4"/>
           </svg>`
+        },
+        {
+          id: 'magnet',
+          group: 'magnet',
+          label: 'Magnet',
+          unicode: '🧲',
+          svg: `<svg viewBox="0 0 36 36" aria-hidden="true">
+            <path d="M9 7 L9 20 C9 26 13 30 18 30 C23 30 27 26 27 20 L27 7 L21.5 7 L21.5 20 C21.5 22.5 20 24.5 18 24.5 C16 24.5 14.5 22.5 14.5 20 L14.5 7 Z" fill="#DC2626" stroke="#991B1B" stroke-width="1.3" stroke-linejoin="round"/>
+            <rect x="9" y="7" width="5.5" height="5.5" fill="#E5E7EB" stroke="#4B5563" stroke-width="1.2"/>
+            <rect x="21.5" y="7" width="5.5" height="5.5" fill="#E5E7EB" stroke="#4B5563" stroke-width="1.2"/>
+          </svg>`
         }
       ];
 
@@ -749,13 +795,14 @@
             { id: 'p3', name: 'Player 3', score: 0 },
             { id: 'p4', name: 'Player 4', score: 0 }
           ],
-          impIndex: 0,
+          prizeBank: 0,
           day: 1,
           slot: '10:00',
           roundNumber: 1,
           settings: {
             maxNumber: 99,
-            impPayoutMode: 'bonuses'
+            impPayoutMode: 'bonuses',
+            prizeBankTiming: 'afterLosses'
           },
           history: [],
           auditLog: [],
@@ -777,14 +824,15 @@
           }));
         }
 
-        const impIndex = (typeof raw.impIndex === 'number' && raw.impIndex >= 0 && raw.impIndex < 4)
-          ? Math.floor(raw.impIndex) : 0;
+        const prizeBank = (typeof raw.prizeBank === 'number' && Number.isFinite(raw.prizeBank))
+          ? Math.max(0, Math.round(raw.prizeBank)) : 0;
         const day = (typeof raw.day === 'number' && raw.day >= 1) ? Math.floor(raw.day) : 1;
         const slot = (raw.slot === '20:00') ? '20:00' : '10:00';
         const roundNumber = (typeof raw.roundNumber === 'number' && raw.roundNumber >= 1) ? Math.floor(raw.roundNumber) : 1;
 
         const maxNumber = (raw.settings && raw.settings.maxNumber === 999) ? 999 : 99;
         const impPayoutMode = (raw.settings && raw.settings.impPayoutMode === 'net') ? 'net' : 'bonuses';
+        const prizeBankTiming = (raw.settings && raw.settings.prizeBankTiming === 'beforeLosses') ? 'beforeLosses' : 'afterLosses';
 
         const history = Array.isArray(raw.history) ? raw.history : [];
         const auditLog = Array.isArray(raw.auditLog) ? raw.auditLog : [];
@@ -793,11 +841,11 @@
 
         return {
           players,
-          impIndex,
+          prizeBank,
           day,
           slot,
           roundNumber,
-          settings: { maxNumber, impPayoutMode },
+          settings: { maxNumber, impPayoutMode, prizeBankTiming },
           history,
           auditLog,
           rev,
@@ -1127,22 +1175,23 @@
       });
 
       // =========================================================================
-      // EXACT SCORING ENGINE
+      // EXACT SCORING ENGINE (UPDATED RULES: RETROACTIVE IMP, PRIZE BANK, MAGNET)
       // =========================================================================
       function calculateRound() {
         const maxNum = state.settings.maxNumber;
-        const entries = state.players.map((p, idx) => {
+        const entries = state.players.map(p => {
           const inp = formInputs[p.id] || { absent: false, number: '', remainder: null, emoji: null };
           return {
             id: p.id,
             name: p.name,
             oldScore: p.score,
-            isImp: idx === state.impIndex,
+            isImp: false,
             absent: Boolean(inp.absent),
             numberRaw: inp.number,
             number: inp.absent ? null : Number(inp.number),
             remainder: inp.absent ? null : inp.remainder,
-            emoji: inp.absent ? null : inp.emoji
+            emoji: inp.absent ? null : inp.emoji,
+            dist: null
           };
         });
 
@@ -1166,16 +1215,36 @@
         const rem = N > 0 ? (S % 3) : 0;
         const A = N > 0 ? Math.ceil(S / N) : 0;
 
-        // Average distance across ALL active players (including Imp)
+        // Distances to Average A across ALL active players
         let minDist = Infinity;
         active.forEach(e => {
           e.dist = Math.abs(e.number - A);
           if (e.dist < minDist) minDist = e.dist;
         });
+
+        // Retroactive Imp selection: largest unique distance from A
+        let impEntry = null;
+        if (N > 0) {
+          const distBuckets = new Map();
+          active.forEach(e => {
+            if (!distBuckets.has(e.dist)) distBuckets.set(e.dist, []);
+            distBuckets.get(e.dist).push(e);
+          });
+          const sortedDists = Array.from(distBuckets.keys()).sort((a, b) => b - a);
+          for (const d of sortedDists) {
+            const bucket = distBuckets.get(d);
+            if (bucket.length === 1) {
+              impEntry = bucket[0];
+              impEntry.isImp = true;
+              break;
+            }
+          }
+        }
+
         const closestActive = active.filter(e => e.dist === minDist);
         const closestNonImp = closestActive.filter(e => !e.isImp);
 
-        // Bank emoji counts across ALL active players
+        // Bank of 4 emoji counts across ALL active players (including Imp)
         const bankCounts = {};
         active.forEach(e => {
           if (EMOJI_MAP[e.emoji].group === 'bank') {
@@ -1183,7 +1252,16 @@
           }
         });
 
-        // RPS analysis across ALL active players
+        // Magnet analysis across ALL active players (including Imp)
+        const magnetActive = active.filter(e => EMOJI_MAP[e.emoji].group === 'magnet');
+        const magnetCount = magnetActive.length;
+        const soloNonImpMagnet = (magnetCount === 1 && !magnetActive[0].isImp) ? magnetActive[0] : null;
+        const bankSoloNonImpWinners = active.filter(
+          e => !e.isImp && EMOJI_MAP[e.emoji].group === 'bank' && bankCounts[e.emoji] === 1
+        );
+        const magnetStealTriggered = Boolean(soloNonImpMagnet && bankSoloNonImpWinners.length > 0);
+
+        // RPS analysis across ALL active players (including Imp)
         const rpsActive = active.filter(e => EMOJI_MAP[e.emoji].group === 'rps');
         const rpsSymbols = [...new Set(rpsActive.map(e => e.emoji))];
         let rpsWinningSymbol = null;
@@ -1201,30 +1279,38 @@
         const totalWinnersPre = rpsWinners.reduce((sum, e) => sum + e.oldScore, 0);
         const totalLosersPre = rpsLosers.reduce((sum, e) => sum + e.oldScore, 0);
 
-        // First pass: calculate all non-Imp players & absent players
+        // Pass 1: Penalties, Halving, Bank Contributions, and Direct Bonuses (excluding Prize Bank payout)
         const records = entries.map(e => {
           const notes = [];
           if (e.absent) {
-            const newScore = Math.max(0, e.oldScore - 10);
+            const postPenaltyScore = Math.max(0, e.oldScore - 10);
+            const bankContrib = e.oldScore - postPenaltyScore;
             notes.push('Absent (-10)');
             return {
               ...e,
               bonuses: 0,
+              bankPenalties: 10,
+              rpsLoss: 0,
               penalties: 10,
               halved: false,
-              newScore,
-              delta: newScore - e.oldScore,
+              postPenaltyScore,
+              bankContrib,
+              newScore: postPenaltyScore,
+              delta: postPenaltyScore - e.oldScore,
               notes
             };
           }
 
           if (e.isImp) {
-            // Calculated in second pass
             return {
               ...e,
               bonuses: 0,
+              bankPenalties: 0,
+              rpsLoss: 0,
               penalties: 0,
               halved: false,
+              postPenaltyScore: e.oldScore,
+              bankContrib: 0,
               newScore: e.oldScore,
               delta: 0,
               notes
@@ -1232,7 +1318,8 @@
           }
 
           let bonuses = 0;
-          let penalties = 0;
+          let bankPenalties = 0;
+          let rpsLoss = 0;
           let halved = false;
 
           // 1. Remainder (+S)
@@ -1246,23 +1333,34 @@
             bonuses += A;
             notes.push(`Avg +${A}`);
           } else if (closestNonImp.length >= 2 && closestNonImp.some(x => x.id === e.id)) {
-            penalties += 1000;
+            bankPenalties += 1000;
             notes.push('Avg Tie -1000');
           }
 
-          // 3. Emoji scoring
+          // 3. Imp Proximity Penalty (|Imp - x| <= 2 -> -500)
+          if (impEntry && Math.abs(impEntry.number - e.number) <= 2) {
+            bankPenalties += 500;
+            notes.push('Imp Prox -500');
+          }
+
+          // 4. Emoji scoring
           const em = EMOJI_MAP[e.emoji];
           if (em.group === 'bank') {
             if (bankCounts[e.emoji] === 1) {
-              bonuses += 500;
-              notes.push(`Solo ${em.label} +500`);
+              if (magnetStealTriggered) {
+                bonuses += 150;
+                notes.push(`Solo ${em.label} +150 (Magnet -350)`);
+              } else {
+                bonuses += 500;
+                notes.push(`Solo ${em.label} +500`);
+              }
             } else {
               halved = true;
               notes.push(`${em.label} Collision (/2)`);
             }
           } else if (em.group === 'rps') {
             if (rpsSymbols.length === 3) {
-              penalties += 500;
+              bankPenalties += 500;
               notes.push('RPS Triangle -500');
             } else if (rpsSymbols.length === 1) {
               bonuses += 500;
@@ -1272,46 +1370,113 @@
                 bonuses += totalLosersPre;
                 notes.push(`RPS Win +${totalLosersPre}`);
               } else {
-                penalties += totalWinnersPre;
+                rpsLoss += totalWinnersPre;
                 notes.push(`RPS Loss -${totalWinnersPre}`);
               }
             }
+          } else if (em.group === 'magnet') {
+            if (magnetCount >= 2) {
+              bankPenalties += 1000;
+              notes.push('Magnet Collision -1000');
+            } else if (bankSoloNonImpWinners.length > 0) {
+              const stolen = 350 * bankSoloNonImpWinners.length;
+              bonuses += stolen;
+              notes.push(`Magnet Steal +${stolen}`);
+            } else {
+              bankPenalties += 500;
+              notes.push('Magnet Miss -500');
+            }
           }
 
-          // 4. Score Floor (0) & Most Favorable Order of Operations
-          let newScore;
+          // 5. Apply penalties & halving with 0 floor (most favorable order: penalties -> /2 -> bonuses)
+          const totalPenalties = bankPenalties + rpsLoss;
+          let postPenaltyScore;
+          let bankContrib;
+
           if (!halved) {
-            newScore = Math.max(0, e.oldScore - penalties) + bonuses;
+            postPenaltyScore = Math.max(0, e.oldScore - totalPenalties);
+            const totalActualLost = e.oldScore - postPenaltyScore;
+            // Transferred RPS losses do not enter the Prize Bank
+            bankContrib = Math.max(0, totalActualLost - rpsLoss);
           } else {
-            const opt1 = Math.ceil(Math.max(0, e.oldScore - penalties) / 2) + bonuses;
-            const opt2 = Math.ceil((Math.max(0, e.oldScore - penalties) + bonuses) / 2);
-            const opt3 = Math.max(0, Math.ceil(e.oldScore / 2) - penalties) + bonuses;
-            newScore = Math.max(opt1, opt2, opt3);
+            // Bank of 4 and RPS are mutually exclusive, so rpsLoss === 0 here
+            postPenaltyScore = Math.ceil(Math.max(0, e.oldScore - bankPenalties) / 2);
+            bankContrib = e.oldScore - postPenaltyScore;
           }
-
-          if (notes.length === 0) notes.push('No change');
 
           return {
             ...e,
             bonuses,
-            penalties,
+            bankPenalties,
+            rpsLoss,
+            penalties: totalPenalties,
             halved,
-            newScore,
-            delta: newScore - e.oldScore,
+            postPenaltyScore,
+            bankContrib,
+            newScore: postPenaltyScore + bonuses,
+            delta: (postPenaltyScore + bonuses) - e.oldScore,
             notes
           };
         });
 
-        // Second pass: Imp Passive Payout
+        // Pass 2: Prize Bank Accumulation & Exact / Near Average Payouts
+        const prizeBankBefore = state.prizeBank;
+        const roundBankAdded = records.reduce((sum, r) => sum + (r.bankContrib || 0), 0);
+        const timing = state.settings.prizeBankTiming;
+        const availablePot = timing === 'beforeLosses' ? prizeBankBefore : (prizeBankBefore + roundBankAdded);
+
         const activeNonImpRecords = records.filter(r => !r.absent && !r.isImp);
+        const exactHitters = activeNonImpRecords.filter(r => r.dist === 0);
+        const nearHitters = activeNonImpRecords.filter(r => r.dist === 1);
+
+        let prizeBankPaid = 0;
+        if (exactHitters.length > 0) {
+          if (availablePot > 0) {
+            const share = Math.ceil(availablePot / exactHitters.length);
+            prizeBankPaid = availablePot;
+            exactHitters.forEach(r => {
+              r.bonuses += share;
+              r.notes.push(exactHitters.length > 1 ? `Exact Avg Bank +${share} (split)` : `Exact Avg Bank +${share}`);
+            });
+          } else {
+            exactHitters.forEach(r => r.notes.push('Exact Avg (Bank 0)'));
+          }
+        } else if (nearHitters.length > 0) {
+          if (availablePot > 0) {
+            const halfPot = Math.ceil(availablePot / 2);
+            const share = Math.ceil(halfPot / nearHitters.length);
+            prizeBankPaid = halfPot;
+            nearHitters.forEach(r => {
+              r.bonuses += share;
+              r.notes.push(nearHitters.length > 1 ? `Near Avg Bank +${share} (split)` : `Near Avg Bank +${share}`);
+            });
+          } else {
+            nearHitters.forEach(r => r.notes.push('Near Avg (Bank 0)'));
+          }
+        }
+
+        const prizeBankAfter = timing === 'beforeLosses'
+          ? (availablePot - prizeBankPaid) + roundBankAdded
+          : (availablePot - prizeBankPaid);
+
+        // Finalize non-Imp scores after Prize Bank payouts
+        activeNonImpRecords.forEach(r => {
+          r.newScore = r.postPenaltyScore + r.bonuses;
+          r.delta = r.newScore - r.oldScore;
+          if (r.notes.length === 0) r.notes.push('No change');
+        });
+
+        // Pass 3: Imp Passive Payout
         const K = activeNonImpRecords.length;
         const impRec = records.find(r => r.isImp);
-        let impMathText = 'Imp was absent (-10).';
+        let impMathText = N === 0
+          ? 'No active players — no Imp.'
+          : 'No Imp this round (all active players tied in distance from A).';
 
-        if (impRec && !impRec.absent) {
+        if (impRec) {
           if (K === 0) {
             impRec.notes.push('Imp Payout +0 (no active non-Imp)');
-            impMathText = 'K = 0 active non-Imp players -> Imp gains +0.';
+            impMathText = `Imp: ${impRec.name} (num ${impRec.number}, dist ${impRec.dist}) | K = 0 active non-Imp -> +0.`;
           } else {
             const mode = state.settings.impPayoutMode;
             const vals = activeNonImpRecords.map(r => {
@@ -1325,7 +1490,7 @@
             impRec.delta = payout;
             impRec.notes.push(`Imp Payout +${payout}`);
             const modeLabel = mode === 'net' ? 'net positive gains' : 'positive bonuses';
-            impMathText = `Imp (${impRec.name}) = ceil((${vals.join(' + ')}) / ${K}) = ceil(${sumVals} / ${K}) = +${payout} (${modeLabel})`;
+            impMathText = `Imp: ${impRec.name} (num ${impRec.number}, dist ${impRec.dist}) = ceil((${vals.join(' + ')}) / ${K}) = ceil(${sumVals} / ${K}) = +${payout} (${modeLabel})`;
           }
         }
 
@@ -1339,7 +1504,12 @@
           rem,
           A,
           K,
+          impName: impRec ? impRec.name : null,
           impMathText,
+          prizeBankBefore,
+          roundBankAdded,
+          prizeBankPaid,
+          prizeBankAfter,
           records
         };
       }
@@ -1387,21 +1557,24 @@
       }
 
       function renderStandings() {
-        const impPlayer = state.players[state.impIndex];
+        document.getElementById('prizeBankPill').textContent = `Prize Bank: ${state.prizeBank} pts`;
         document.getElementById('roundBanner').textContent =
-          `Day ${state.day} — ${state.slot} (Round ${state.roundNumber}) | Imp: ${impPlayer ? impPlayer.name : '-'}`;
+          `Day ${state.day} — ${state.slot} (Round ${state.roundNumber}) | Imp: Determined Retroactively`;
 
         const lastResult = state.history.length > 0 ? state.history[0] : null;
         const tbody = document.getElementById('standingsBody');
-        tbody.innerHTML = state.players.map((p, idx) => {
-          const impTag = idx === state.impIndex ? '<span class="imp-badge">IMP</span>' : '';
+        tbody.innerHTML = state.players.map(p => {
           let lastCell = '<span class="delta-zero">—</span>';
+          let lastImpTag = '';
           if (lastResult && Array.isArray(lastResult.records)) {
             const rec = lastResult.records.find(r => r.id === p.id);
-            if (rec) lastCell = fmtDelta(rec.delta);
+            if (rec) {
+              lastCell = fmtDelta(rec.delta);
+              if (rec.isImp) lastImpTag = '<span class="imp-badge">LAST IMP</span>';
+            }
           }
           return `<tr>
-            <td><strong>${esc(p.name)}</strong>${impTag}</td>
+            <td><strong>${esc(p.name)}</strong>${lastImpTag}</td>
             <td class="num">${lastCell}</td>
             <td class="num"><strong>${p.score}</strong></td>
           </tr>`;
@@ -1417,10 +1590,7 @@
           </div>
         `).join('');
 
-        const impSel = document.getElementById('selectImpOverride');
-        impSel.innerHTML = state.players.map((p, idx) =>
-          `<option value="${idx}"${idx === state.impIndex ? ' selected' : ''}>${esc(p.name)}</option>`
-        ).join('');
+        document.getElementById('inputPrizeBankOverride').value = state.prizeBank;
       }
 
       function renderPlayerInputs() {
@@ -1431,10 +1601,10 @@
         const maxNum = state.settings.maxNumber;
         const bankEmojis = EMOJIS.filter(e => e.group === 'bank');
         const rpsEmojis = EMOJIS.filter(e => e.group === 'rps');
+        const magnetEmoji = EMOJI_MAP.magnet;
 
-        container.innerHTML = state.players.map((p, idx) => {
+        container.innerHTML = state.players.map(p => {
           const inp = formInputs[p.id];
-          const isImp = idx === state.impIndex;
           const dis = inp.absent ? 'disabled' : '';
 
           const remButtons = [0, 1, 2].map(v => `
@@ -1455,11 +1625,18 @@
             </button>
           `).join('');
 
+          const magnetButton = `
+            <button type="button" class="choice-btn emoji-btn wide${inp.emoji === magnetEmoji.id ? ' selected' : ''}" data-pid="${p.id}" data-emoji="${magnetEmoji.id}" ${dis}>
+              ${magnetEmoji.svg}
+              <span>${magnetEmoji.label} (Steal 350 from +500 Bank / Miss -500 / Collision -1000)</span>
+            </button>
+          `;
+
           return `
             <div class="player-card${inp.absent ? ' absent-card' : ''}">
               <div class="row-between">
                 <div>
-                  <strong>${esc(p.name)}</strong>${isImp ? '<span class="imp-badge">IMP</span>' : ''}
+                  <strong>${esc(p.name)}</strong>
                   <span class="muted" style="margin-left: 6px;">(${p.score} pts)</span>
                 </div>
                 <label class="absent-toggle">
@@ -1484,6 +1661,9 @@
 
               <div class="emoji-section-label">Rock · Paper · Scissors</div>
               <div class="emoji-grid-3">${rpsButtons}</div>
+
+              <div class="emoji-section-label">Magnet</div>
+              <div class="emoji-grid-1">${magnetButton}</div>
             </div>
           `;
         }).join('');
@@ -1500,7 +1680,7 @@
         const rows = calc.records.map(r => {
           const choiceStr = r.absent
             ? 'Absent'
-            : `${r.number} | r=${r.remainder} | ${EMOJI_MAP[r.emoji].unicode}`;
+            : `${r.number} (d=${r.dist}) | r=${r.remainder} | ${EMOJI_MAP[r.emoji].unicode}`;
           return `<tr>
             <td><strong>${esc(r.name)}</strong>${r.isImp ? '<span class="imp-badge">IMP</span>' : ''}<div class="muted" style="font-size:12px;">${esc(choiceStr)}</div></td>
             <td style="font-size:12px;">${esc(r.notes.join(', '))}</td>
@@ -1512,8 +1692,11 @@
           <div style="font-weight: 700; margin-bottom: 6px;">
             Preview: Day ${calc.day} (${calc.slot}) — Round ${calc.roundNumber}
           </div>
-          <div class="muted" style="margin-bottom: 6px;">
+          <div class="muted" style="margin-bottom: 4px;">
             Active N = <strong>${calc.N}</strong> | Sum S = <strong>${calc.S}</strong> | S % 3 = <strong>${calc.rem}</strong> | Avg A = <strong>${calc.A}</strong>
+          </div>
+          <div class="muted" style="margin-bottom: 4px;">
+            Prize Bank: <strong>${calc.prizeBankBefore}</strong> (+${calc.roundBankAdded} added, -${calc.prizeBankPaid} paid) → <strong>${calc.prizeBankAfter}</strong>
           </div>
           <div class="muted" style="margin-bottom: 8px;">${esc(calc.impMathText)}</div>
           <div class="table-wrap">
@@ -1536,6 +1719,9 @@
           return;
         }
         list.innerHTML = state.history.map(h => {
+          const bankInfo = typeof h.prizeBankAfter === 'number'
+            ? ` | Bank: ${h.prizeBankBefore} → ${h.prizeBankAfter}`
+            : '';
           const lines = h.records.map(r => {
             const ch = r.absent ? 'Absent' : `${r.number}, r=${r.remainder}, ${EMOJI_MAP[r.emoji] ? EMOJI_MAP[r.emoji].unicode : r.emoji}`;
             return `<div style="font-size: 13px; margin-top: 3px;">
@@ -1546,7 +1732,7 @@
             <div class="history-item">
               <div class="row-between">
                 <strong>Day ${h.day} (${esc(h.slot)}) — Round ${h.roundNumber}</strong>
-                <span class="muted">S=${h.S}, S%3=${h.rem}, A=${h.A}</span>
+                <span class="muted">S=${h.S}, S%3=${h.rem}, A=${h.A}${esc(bankInfo)}</span>
               </div>
               ${lines}
             </div>
@@ -1572,6 +1758,7 @@
       function renderSettings() {
         document.getElementById('selectMaxNumber').value = String(state.settings.maxNumber);
         document.getElementById('selectImpMode').value = state.settings.impPayoutMode;
+        document.getElementById('selectPrizeBankTiming').value = state.settings.prizeBankTiming;
         document.getElementById('inputCloudUrl').value = cloudUrl;
         document.getElementById('btnCopySyncLink').disabled = !cloudUrl;
         document.getElementById('btnUndoRound').disabled = state.history.length === 0;
@@ -1614,10 +1801,13 @@
         const lines = [];
         lines.push(`*Day ${calc.day} (${calc.slot}) — Round ${calc.roundNumber}*`);
         lines.push(`S = ${calc.S} | S%3 = ${calc.rem} | A = ${calc.A}`);
+        if (typeof calc.prizeBankAfter === 'number') {
+          lines.push(`Prize Bank: ${calc.prizeBankBefore} (+${calc.roundBankAdded}, -${calc.prizeBankPaid}) → *${calc.prizeBankAfter}*`);
+        }
         lines.push('');
         calc.records.forEach(r => {
           const impTag = r.isImp ? ' [IMP]' : '';
-          const choice = r.absent ? 'Absent' : `${r.number} | r=${r.remainder} | ${EMOJI_MAP[r.emoji].unicode}`;
+          const choice = r.absent ? 'Absent' : `${r.number} | r=${r.remainder} | ${EMOJI_MAP[r.emoji] ? EMOJI_MAP[r.emoji].unicode : r.emoji}`;
           const dStr = r.delta > 0 ? `+${r.delta}` : `${r.delta}`;
           lines.push(`• *${r.name}*${impTag}: ${choice}`);
           lines.push(`  ${r.oldScore} → *${r.newScore}* (${dStr}) [${r.notes.join(', ')}]`);
@@ -1711,17 +1901,18 @@
           // Snapshot for undo
           const prevSnapshot = {
             players: state.players.map(p => ({ ...p })),
-            impIndex: state.impIndex,
+            prizeBank: state.prizeBank,
             day: state.day,
             slot: state.slot,
             roundNumber: state.roundNumber
           };
 
-          // Apply new scores
+          // Apply new scores & Prize Bank
           calc.records.forEach(r => {
             const p = state.players.find(x => x.id === r.id);
             if (p) p.score = r.newScore;
           });
+          state.prizeBank = calc.prizeBankAfter;
 
           // Save to history
           state.history.unshift({
@@ -1729,7 +1920,7 @@
             prevSnapshot
           });
 
-          // Advance schedule & Imp rotation
+          // Advance schedule
           if (state.slot === '10:00') {
             state.slot = '20:00';
           } else {
@@ -1737,10 +1928,13 @@
             state.day += 1;
           }
           state.roundNumber += 1;
-          state.impIndex = (state.impIndex + 1) % state.players.length;
 
           const summaryBits = calc.records.map(r => `${r.name}: ${r.oldScore}→${r.newScore}`).join(', ');
-          addAudit('Save Round', `Day ${calc.day} (${calc.slot}) R${calc.roundNumber} | ${summaryBits}`);
+          const impLabel = calc.impName ? `Imp: ${calc.impName}` : 'No Imp';
+          addAudit(
+            'Save Round',
+            `Day ${calc.day} (${calc.slot}) R${calc.roundNumber} | ${impLabel} | Bank: ${calc.prizeBankBefore}→${calc.prizeBankAfter} | ${summaryBits}`
+          );
 
           lastPreviewCalc = calc;
           resetFormInputs();
@@ -1776,7 +1970,9 @@
           const last = state.history.shift();
           if (last && last.prevSnapshot) {
             state.players = last.prevSnapshot.players.map(p => ({ ...p }));
-            state.impIndex = last.prevSnapshot.impIndex;
+            if (typeof last.prevSnapshot.prizeBank === 'number') {
+              state.prizeBank = last.prevSnapshot.prizeBank;
+            }
             state.day = last.prevSnapshot.day;
             state.slot = last.prevSnapshot.slot;
             state.roundNumber = last.prevSnapshot.roundNumber;
@@ -1822,10 +2018,11 @@
             }
           });
 
-          const newImp = parseInt(document.getElementById('selectImpOverride').value, 10);
-          if (Number.isInteger(newImp) && newImp >= 0 && newImp < 4 && newImp !== state.impIndex) {
-            changes.push(`Imp: ${state.players[state.impIndex].name} → ${state.players[newImp].name}`);
-            state.impIndex = newImp;
+          const bankInput = document.getElementById('inputPrizeBankOverride');
+          const newBank = bankInput ? Math.max(0, Math.round(Number(bankInput.value) || 0)) : state.prizeBank;
+          if (newBank !== state.prizeBank) {
+            changes.push(`Prize Bank: ${state.prizeBank} → ${newBank}`);
+            state.prizeBank = newBank;
           }
 
           if (changes.length > 0) {
@@ -1900,6 +2097,16 @@
           }
         });
 
+        document.getElementById('selectPrizeBankTiming').addEventListener('change', function () {
+          const v = this.value === 'beforeLosses' ? 'beforeLosses' : 'afterLosses';
+          if (v !== state.settings.prizeBankTiming) {
+            state.settings.prizeBankTiming = v;
+            addAudit('Setting', `Prize Bank timing set to "${v}"`);
+            saveState(false);
+            renderAll();
+          }
+        });
+
         // Offline Snapshot & JSON Backup
         document.getElementById('btnCopyOfflineLink').addEventListener('click', function () {
           try {
@@ -1946,7 +2153,7 @@
 
         document.getElementById('btnConfirmReset').addEventListener('click', function () {
           state = createDefaultState();
-          addAudit('Reset', 'All scores, history, and settings reset to default');
+          addAudit('Reset', 'All scores, Prize Bank, history, and settings reset to default');
           resetFormInputs();
           lastPreviewCalc = null;
           renderPreview(null);
