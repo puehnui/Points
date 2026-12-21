@@ -624,7 +624,7 @@
       </div>
 
       <div class="muted" style="margin-bottom: 10px;">
-        Imp is determined retroactively (uniquely farthest from Avg A). Players within 2 of the Imp lose -500.
+        Imp is determined retroactively (uniquely farthest from Avg A; Imp ties lose -1,000 and pass to next farthest). Players within 2 of Imp lose -500. Imp resolves normally, then resets before passive payout.
       </div>
 
       <div id="playerInputsContainer"></div>
@@ -788,6 +788,12 @@
               </div>
 
               <div>
+                <label class="field-label" for="tpl_impTie">Imp Tie Penalty (-1,000)</label>
+                <input type="text" id="tpl_impTie" class="rtl-input" data-tpl="impTie">
+                <div class="tpl-hint">Placeholders: {names}</div>
+              </div>
+
+              <div>
                 <label class="field-label" for="tpl_impProx">Imp Proximity Penalty (-500)</label>
                 <input type="text" id="tpl_impProx" class="rtl-input" data-tpl="impProx">
                 <div class="tpl-hint">Placeholders: {names}, {imp}</div>
@@ -863,6 +869,7 @@
         magnetSteal: '{winner} עם 🧲 מגנט 350 מ{targets} (סה"כ +{amount})!',
         magnetMiss: '{names} בחר 🧲 אבל לא היה ממי לגנוב (500-)!',
         magnetCollision: '{names} נדבקו אחד לשני עם 🧲 (1,000-)!',
+        impTie: 'תיקו על אימפוסטר (1,000-): {names}!',
         impProx: 'קרוב לאימפוסטר (500-): {names}!'
       };
 
@@ -1514,8 +1521,12 @@
           if (e.dist < minDist) minDist = e.dist;
         });
 
-        // Retroactive Imp selection: largest unique distance from A
+        // Retroactive Imp selection: largest unique distance from A.
+        // If 2+ players tie for Imp (farthest), they lose -1,000 and Imp moves to next farthest unique distance.
+        // If everyone is tied with someone else, there is no Imp this round.
         let impEntry = null;
+        const impTieIds = new Set();
+        const impTieNames = [];
         if (N > 0) {
           const distBuckets = new Map();
           active.forEach(e => {
@@ -1529,12 +1540,16 @@
               impEntry = bucket[0];
               impEntry.isImp = true;
               break;
+            } else {
+              bucket.forEach(e => {
+                impTieIds.add(e.id);
+                impTieNames.push(e.name);
+              });
             }
           }
         }
 
         const closestActive = active.filter(e => e.dist === minDist);
-        const closestNonImp = closestActive.filter(e => !e.isImp);
 
         // Bank of 4 emoji counts across ALL active players (including Imp)
         const bankCounts = {};
@@ -1544,14 +1559,14 @@
           }
         });
 
-        // Magnet analysis across ALL active players (including Imp)
+        // Magnet analysis across ALL active players (including Imp, who resolves normally then resets)
         const magnetActive = active.filter(e => EMOJI_MAP[e.emoji].group === 'magnet');
         const magnetCount = magnetActive.length;
-        const soloNonImpMagnet = (magnetCount === 1 && !magnetActive[0].isImp) ? magnetActive[0] : null;
-        const bankSoloNonImpWinners = active.filter(
-          e => !e.isImp && EMOJI_MAP[e.emoji].group === 'bank' && bankCounts[e.emoji] === 1
+        const soloMagnet = (magnetCount === 1) ? magnetActive[0] : null;
+        const bankSoloWinners = active.filter(
+          e => EMOJI_MAP[e.emoji].group === 'bank' && bankCounts[e.emoji] === 1
         );
-        const magnetStealTriggered = Boolean(soloNonImpMagnet && bankSoloNonImpWinners.length > 0);
+        const magnetStealTriggered = Boolean(soloMagnet && bankSoloWinners.length > 0);
 
         // RPS analysis across ALL active players (including Imp)
         const rpsActive = active.filter(e => EMOJI_MAP[e.emoji].group === 'rps');
@@ -1571,7 +1586,7 @@
         const totalWinnersPre = rpsWinners.reduce((sum, e) => sum + e.oldScore, 0);
         const totalLosersPre = rpsLosers.reduce((sum, e) => sum + e.oldScore, 0);
 
-        // Pass 1: Penalties, Halving, Bank Contributions, and Direct Bonuses
+        // Pass 1: ALL active players (including Imp!) calculate penalties, halving, bank contributions, and direct bonuses normally
         const records = entries.map(e => {
           const notes = [];
           if (e.absent) {
@@ -1593,22 +1608,6 @@
             };
           }
 
-          if (e.isImp) {
-            return {
-              ...e,
-              bonuses: 0,
-              bankPenalties: 0,
-              rpsLoss: 0,
-              penalties: 0,
-              halved: false,
-              postPenaltyScore: e.oldScore,
-              bankContrib: 0,
-              newScore: e.oldScore,
-              delta: 0,
-              notes
-            };
-          }
-
           let bonuses = 0;
           let bankPenalties = 0;
           let rpsLoss = 0;
@@ -1624,18 +1623,24 @@
           if (closestActive.length === 1 && closestActive[0].id === e.id) {
             bonuses += A;
             notes.push(`Avg +${A}`);
-          } else if (closestNonImp.length >= 2 && closestNonImp.some(x => x.id === e.id)) {
+          } else if (closestActive.length >= 2 && closestActive.some(x => x.id === e.id)) {
             bankPenalties += 1000;
             notes.push('Avg Tie -1000');
           }
 
-          // 3. Imp Proximity Penalty (|Imp - x| <= 2 -> -500)
-          if (impEntry && Math.abs(impEntry.number - e.number) <= 2) {
+          // 3. Imp Tie Penalty (-1000 for players tied at farthest distances while selecting Imp)
+          if (impTieIds.has(e.id)) {
+            bankPenalties += 1000;
+            notes.push('Imp Tie -1000');
+          }
+
+          // 4. Imp Proximity Penalty (non-Imp players within 2 of Imp -> -500)
+          if (impEntry && !e.isImp && Math.abs(impEntry.number - e.number) <= 2) {
             bankPenalties += 500;
             notes.push('Imp Prox -500');
           }
 
-          // 4. Emoji scoring
+          // 5. Emoji scoring
           const em = EMOJI_MAP[e.emoji];
           if (em.group === 'bank') {
             if (bankCounts[e.emoji] === 1) {
@@ -1670,8 +1675,8 @@
             if (magnetCount >= 2) {
               bankPenalties += 1000;
               notes.push('Magnet Collision -1000');
-            } else if (bankSoloNonImpWinners.length > 0) {
-              const stolen = 350 * bankSoloNonImpWinners.length;
+            } else if (bankSoloWinners.length > 0) {
+              const stolen = 350 * bankSoloWinners.length;
               bonuses += stolen;
               notes.push(`Magnet Steal +${stolen}`);
             } else {
@@ -1680,7 +1685,7 @@
             }
           }
 
-          // 5. Apply penalties & halving with 0 floor (most favorable order: penalties -> /2 -> bonuses)
+          // 6. Apply penalties & halving with 0 floor (most favorable order: penalties -> /2 -> bonuses)
           const totalPenalties = bankPenalties + rpsLoss;
           let postPenaltyScore;
           let bankContrib;
@@ -1709,22 +1714,26 @@
           };
         });
 
-        // Pass 2: Prize Bank Accumulation & Exact / Near Average Payouts
+        // Pass 2: Prize Bank Accumulation & Exact / Near Average Payouts (ALL active players, including Imp!)
+        // Under "Get most possible" (afterLosses), round losses enter the bank first before payouts are claimed.
         const prizeBankBefore = state.prizeBank;
         const roundBankAdded = records.reduce((sum, r) => sum + (r.bankContrib || 0), 0);
         const timing = state.settings.prizeBankTiming;
         const availablePot = timing === 'beforeLosses' ? prizeBankBefore : (prizeBankBefore + roundBankAdded);
 
-        const activeNonImpRecords = records.filter(r => !r.absent && !r.isImp);
-        const exactHitters = activeNonImpRecords.filter(r => r.dist === 0);
-        const nearHitters = activeNonImpRecords.filter(r => r.dist === 1);
+        const activeRecords = records.filter(r => !r.absent);
+        const activeNonImpRecords = activeRecords.filter(r => !r.isImp);
+        const exactHitters = activeRecords.filter(r => r.dist === 0);
+        const nearHitters = activeRecords.filter(r => r.dist === 1);
 
         let prizeBankPaid = 0;
         let bankPayoutType = null;
         let bankPayoutWinners = [];
+        let bankPayoutIncludesImp = false;
         if (exactHitters.length > 0) {
           bankPayoutType = 'exact';
           bankPayoutWinners = exactHitters.map(r => r.name);
+          bankPayoutIncludesImp = exactHitters.some(r => r.isImp);
           if (availablePot > 0) {
             const share = Math.ceil(availablePot / exactHitters.length);
             prizeBankPaid = availablePot;
@@ -1738,6 +1747,7 @@
         } else if (nearHitters.length > 0) {
           bankPayoutType = 'near';
           bankPayoutWinners = nearHitters.map(r => r.name);
+          bankPayoutIncludesImp = nearHitters.some(r => r.isImp);
           if (availablePot > 0) {
             const halfPot = Math.ceil(availablePot / 2);
             const share = Math.ceil(halfPot / nearHitters.length);
@@ -1762,7 +1772,9 @@
           if (r.notes.length === 0) r.notes.push('No change');
         });
 
-        // Pass 3: Imp Passive Payout
+        // Pass 3: End-of-turn Imp Reset & Passive Payout
+        // Imp's own round changes reset to oldScore (while effects on other players & Prize Bank stay),
+        // then Imp receives the rounded-up average of the other active players' gained points.
         const K = activeNonImpRecords.length;
         const impRec = records.find(r => r.isImp);
         let impMathText = N === 0
@@ -1770,7 +1782,17 @@
           : 'No Imp this round (all active players tied in distance from A).';
 
         if (impRec) {
+          const preResetNotes = impRec.notes.slice();
+          impRec.preResetNotes = preResetNotes;
+          impRec.notes = [];
+          if (preResetNotes.length > 0) {
+            impRec.notes.push(`Pre-reset: ${preResetNotes.join(', ')} → reset`);
+          }
+
           if (K === 0) {
+            impRec.bonuses = 0;
+            impRec.newScore = impRec.oldScore;
+            impRec.delta = 0;
             impRec.notes.push('Imp Payout +0 (no active non-Imp)');
             impMathText = `Imp: ${impRec.name} (num ${impRec.number}, dist ${impRec.dist}) | K = 0 active non-Imp -> +0.`;
           } else {
@@ -1801,6 +1823,7 @@
           A,
           K,
           impName: impRec ? impRec.name : null,
+          impTieNames,
           impMathText,
           prizeBankBefore,
           roundBankAdded,
@@ -1808,6 +1831,7 @@
           prizeBankAfter,
           bankPayoutType,
           bankPayoutWinners,
+          bankPayoutIncludesImp,
           records
         };
       }
@@ -1836,6 +1860,23 @@
         const activeNonImp = active.filter(r => !r.isImp);
         const impRec = active.find(r => r.isImp) || null;
 
+        // Determine Imp tie players (use stored list or recompute for older history)
+        let impTieNames = Array.isArray(calc.impTieNames) ? calc.impTieNames : [];
+        if (!Array.isArray(calc.impTieNames) && active.length > 0) {
+          const buckets = new Map();
+          active.forEach(r => {
+            const d = typeof r.dist === 'number' ? r.dist : Math.abs(r.number - calc.A);
+            if (!buckets.has(d)) buckets.set(d, []);
+            buckets.get(d).push(r);
+          });
+          const sortedD = Array.from(buckets.keys()).sort((a, b) => b - a);
+          for (const d of sortedD) {
+            const b = buckets.get(d);
+            if (b.length === 1) break;
+            b.forEach(r => impTieNames.push(r.name));
+          }
+        }
+
         const lines = [];
         lines.push('*תוצאות:*');
         lines.push('');
@@ -1843,6 +1884,11 @@
         // Imposter section
         if (impRec) {
           lines.push(`אימפוסטר 🗡️: ${impRec.name}`);
+          if (impTieNames.length > 0) {
+            lines.push(fillTemplate(t.impTie, {
+              names: formatHebrewList(impTieNames)
+            }));
+          }
           const proxVictims = activeNonImp
             .filter(r => Math.abs(impRec.number - r.number) <= 2)
             .map(r => r.name);
@@ -1854,15 +1900,20 @@
           }
         } else {
           lines.push('אימפוסטר 🗡️: אין!');
+          if (impTieNames.length > 0) {
+            lines.push(fillTemplate(t.impTie, {
+              names: formatHebrewList(impTieNames)
+            }));
+          }
         }
         lines.push('');
 
         // Sum & Remainder section
         lines.push(`- סכום 🧮: ${calc.S}`);
         lines.push(`- שארית 🥮: ${calc.rem}`);
-        const remWinners = activeNonImp
+        const remWinners = active
           .filter(r => r.remainder === calc.rem)
-          .map(r => r.name);
+          .map(r => (r.isImp ? `${r.name} (אימפוסטר - מתאפס)` : r.name));
         if (remWinners.length > 0) {
           lines.push(`לכן צדקו: ${formatHebrewList(remWinners)}!`);
         } else {
@@ -1878,24 +1929,24 @@
           const dists = active.map(r => (typeof r.dist === 'number' ? r.dist : Math.abs(r.number - calc.A)));
           const minDist = Math.min(...dists);
           const closestActive = active.filter(r => (typeof r.dist === 'number' ? r.dist : Math.abs(r.number - calc.A)) === minDist);
-          const closestNonImp = closestActive.filter(r => !r.isImp);
 
           if (closestActive.length === 1 && !closestActive[0].isImp) {
             lines.push(`לכן הכי קרוב: ${closestActive[0].name}!`);
-          } else if (closestNonImp.length >= 2) {
-            lines.push(`תיקו על הכי קרוב (1,000-): ${formatHebrewList(closestNonImp.map(r => r.name))}!`);
+          } else if (closestActive.length >= 2) {
+            lines.push(`תיקו על הכי קרוב (1,000-): ${formatHebrewList(closestActive.map(r => r.name))}!`);
           } else if (closestActive.length === 1 && closestActive[0].isImp) {
-            lines.push(`לכן הכי קרוב: אף אחד! (${closestActive[0].name} הוא האימפוסטר)`);
-          } else {
-            lines.push(`תיקו על הכי קרוב עם האימפוסטר!`);
+            lines.push(`לכן הכי קרוב: ${closestActive[0].name}! (אימפוסטר — מתאפס)`);
           }
         }
 
         // Prize Bank payout / status
+        const impWonBank = Boolean(calc.bankPayoutIncludesImp || (impRec && Array.isArray(calc.bankPayoutWinners) && calc.bankPayoutWinners.includes(impRec.name)));
         if (calc.bankPayoutType === 'exact' && calc.prizeBankPaid > 0) {
-          lines.push(`בול בממוצע! ${formatHebrewList(calc.bankPayoutWinners)} לקח את כל הקופה (+${calc.prizeBankPaid})! 🏦`);
+          const resetSuffix = impWonBank ? ' — אימפוסטר מתאפס והקופה התרוקנה' : '';
+          lines.push(`בול בממוצע! ${formatHebrewList(calc.bankPayoutWinners)} לקח את כל הקופה (+${calc.prizeBankPaid}${resetSuffix})! 🏦`);
         } else if (calc.bankPayoutType === 'near' && calc.prizeBankPaid > 0) {
-          lines.push(`מרחק 1 מהממוצע! ${formatHebrewList(calc.bankPayoutWinners)} לקח חצי מהקופה (+${calc.prizeBankPaid})! 🏦`);
+          const resetSuffix = impWonBank ? ' — אימפוסטר מתאפס' : '';
+          lines.push(`מרחק 1 מהממוצע! ${formatHebrewList(calc.bankPayoutWinners)} לקח חצי מהקופה (+${calc.prizeBankPaid}${resetSuffix})! 🏦`);
         }
         if (state.settings.waIncludeBank && typeof calc.prizeBankAfter === 'number') {
           lines.push(`- קופה 🏦: ${calc.prizeBankAfter}`);
@@ -1953,26 +2004,31 @@
           }
         }
 
-        // 3. Magnet events
+        // 3. Magnet events (including Imp on Magnet — steals 350, then Imp resets)
         const magnetActive = active.filter(r => EMOJI_MAP[r.emoji] && EMOJI_MAP[r.emoji].group === 'magnet');
         if (magnetActive.length >= 2) {
           eventLines.push(fillTemplate(t.magnetCollision, {
             names: formatHebrewList(magnetActive.map(r => r.name))
           }));
-        } else if (magnetActive.length === 1 && !magnetActive[0].isImp) {
-          const bankSoloNonImp = activeNonImp.filter(
+        } else if (magnetActive.length === 1) {
+          const holder = magnetActive[0];
+          const bankSoloAll = active.filter(
             r => EMOJI_MAP[r.emoji] && EMOJI_MAP[r.emoji].group === 'bank' && (bankGroups[r.emoji] || []).length === 1
           );
-          if (bankSoloNonImp.length > 0) {
-            eventLines.push(fillTemplate(t.magnetSteal, {
-              winner: magnetActive[0].name,
-              targets: formatHebrewList(bankSoloNonImp.map(r => r.name)),
-              amount: 350 * bankSoloNonImp.length
-            }));
+          if (bankSoloAll.length > 0) {
+            let line = fillTemplate(t.magnetSteal, {
+              winner: holder.name,
+              targets: formatHebrewList(bankSoloAll.map(r => r.name)),
+              amount: 350 * bankSoloAll.length
+            });
+            if (holder.isImp) line += ' (אימפוסטר — מתאפס)';
+            eventLines.push(line);
           } else {
-            eventLines.push(fillTemplate(t.magnetMiss, {
-              names: magnetActive[0].name
-            }));
+            let line = fillTemplate(t.magnetMiss, {
+              names: holder.name
+            });
+            if (holder.isImp) line += ' (אימפוסטר — מתאפס)';
+            eventLines.push(line);
           }
         }
 
