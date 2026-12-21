@@ -4,526 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WhatsApp Points Scorer</title>
-  <style>
-    /* Minimal, utilitarian, mobile-first styling */
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      padding: 12px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background-color: #f3f4f6;
-      color: #111827;
-      line-height: 1.45;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .container {
-      max-width: 760px;
-      margin: 0 auto;
-    }
-
-    .card {
-      background: #ffffff;
-      border: 1px solid #d1d5db;
-      border-radius: 10px;
-      padding: 14px;
-      margin-bottom: 12px;
-    }
-
-    h1 {
-      font-size: 20px;
-      margin: 0;
-      font-weight: 700;
-    }
-
-    h2 {
-      font-size: 16px;
-      margin: 0 0 10px 0;
-      font-weight: 700;
-    }
-
-    h3 {
-      font-size: 14px;
-      margin: 0 0 8px 0;
-      font-weight: 700;
-    }
-
-    .row-between {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .row-inline {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .stack {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .muted {
-      font-size: 13px;
-      color: #4b5563;
-    }
-
-    .pill {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 3px 8px;
-      border-radius: 999px;
-      border: 1px solid #d1d5db;
-      background: #f9fafb;
-      color: #374151;
-    }
-
-    .pill.synced {
-      background: #ecfdf5;
-      border-color: #6ee7b7;
-      color: #065f46;
-    }
-
-    .pill.error {
-      background: #fef2f2;
-      border-color: #fca5a5;
-      color: #991b1b;
-    }
-
-    .pill.bank {
-      background: #fefce8;
-      border-color: #facc15;
-      color: #854d0e;
-      font-weight: 700;
-    }
-
-    .imp-badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 6px;
-      margin-left: 6px;
-      border-radius: 4px;
-      background: #fef3c7;
-      border: 1px solid #f59e0b;
-      color: #92400e;
-      vertical-align: middle;
-    }
-
-    /* Form Controls - 44px+ touch targets for Android/mobile */
-    button {
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 600;
-      min-height: 44px;
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: 1px solid #9ca3af;
-      background: #ffffff;
-      color: #111827;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    button:active {
-      background: #e5e7eb;
-    }
-
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    button.primary {
-      background: #111827;
-      border-color: #111827;
-      color: #ffffff;
-    }
-
-    button.primary:active {
-      background: #374151;
-    }
-
-    button.whatsapp {
-      background: #16a34a;
-      border-color: #15803d;
-      color: #ffffff;
-    }
-
-    button.whatsapp:active {
-      background: #15803d;
-    }
-
-    button.danger {
-      background: #fef2f2;
-      border-color: #ef4444;
-      color: #b91c1c;
-    }
-
-    button.small {
-      min-height: 38px;
-      padding: 6px 10px;
-      font-size: 13px;
-    }
-
-    input[type="text"],
-    input[type="url"],
-    input[type="number"],
-    select,
-    textarea {
-      font-family: inherit;
-      font-size: 15px;
-      min-height: 44px;
-      padding: 8px 10px;
-      border: 1px solid #9ca3af;
-      border-radius: 8px;
-      background: #ffffff;
-      color: #111827;
-      width: 100%;
-    }
-
-    textarea {
-      min-height: 90px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px;
-    }
-
-    textarea.wa-output {
-      min-height: 220px;
-      font-family: inherit;
-      font-size: 14px;
-      line-height: 1.5;
-      direction: rtl;
-      text-align: right;
-      background: #f0fdf4;
-      border-color: #86efac;
-    }
-
-    input.rtl-input {
-      direction: rtl;
-      text-align: right;
-    }
-
-    label.field-label {
-      display: block;
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 4px;
-      color: #374151;
-    }
-
-    .checkbox-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 14px;
-      cursor: pointer;
-    }
-
-    .checkbox-row input {
-      width: 18px;
-      height: 18px;
-      margin: 0;
-    }
-
-    /* Alerts & Notices */
-    .error-box {
-      background: #fef2f2;
-      border: 1px solid #ef4444;
-      color: #991b1b;
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 14px;
-      margin-bottom: 12px;
-    }
-
-    .info-box {
-      background: #eff6ff;
-      border: 1px solid #93c5fd;
-      color: #1e40af;
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      margin-top: 8px;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    /* Tables */
-    .table-wrap {
-      width: 100%;
-      overflow-x: auto;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-    }
-
-    th, td {
-      text-align: left;
-      padding: 8px 6px;
-      border-bottom: 1px solid #e5e7eb;
-    }
-
-    th {
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      color: #4b5563;
-      background: #f9fafb;
-    }
-
-    th.num, td.num {
-      text-align: right;
-      white-space: nowrap;
-    }
-
-    /* Collapsible details */
-    details {
-      border: 1px solid #e5e7eb;
-      border-radius: 8px;
-      padding: 8px 10px;
-      background: #f9fafb;
-    }
-
-    summary {
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 14px;
-      list-style: none;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      min-height: 32px;
-    }
-
-    summary::-webkit-details-marker {
-      display: none;
-    }
-
-    summary::before {
-      content: "▸ ";
-      margin-right: 6px;
-      font-size: 12px;
-    }
-
-    details[open] > summary::before {
-      content: "▾ ";
-    }
-
-    /* Player Input Cards */
-    .player-card {
-      border: 1px solid #d1d5db;
-      border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 10px;
-      background: #ffffff;
-    }
-
-    .player-card.absent-card {
-      background: #f9fafb;
-      border-style: dashed;
-    }
-
-    .absent-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      min-height: 36px;
-      padding: 4px 8px;
-      border-radius: 6px;
-      border: 1px solid #d1d5db;
-      background: #f9fafb;
-      cursor: pointer;
-    }
-
-    .absent-toggle input {
-      width: 18px;
-      height: 18px;
-      margin: 0;
-    }
-
-    .input-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 10px;
-    }
-
-    @media (max-width: 480px) {
-      .input-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .rem-group {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-    }
-
-    .choice-btn {
-      min-height: 44px;
-      padding: 6px;
-      border: 1px solid #9ca3af;
-      background: #ffffff;
-      color: #111827;
-      border-radius: 8px;
-      display: inline-flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      font-size: 14px;
-      font-weight: 700;
-    }
-
-    .choice-btn.selected {
-      background: #111827;
-      border-color: #111827;
-      color: #ffffff;
-    }
-
-    .emoji-section-label {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      color: #6b7280;
-      margin: 10px 0 4px 0;
-    }
-
-    .emoji-grid-4 {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-    }
-
-    .emoji-grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-    }
-
-    .emoji-grid-1 {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 6px;
-    }
-
-    .emoji-btn {
-      min-height: 54px;
-      padding: 6px 4px;
-      font-size: 11px;
-      font-weight: 600;
-    }
-
-    .emoji-btn.wide {
-      flex-direction: row;
-      min-height: 46px;
-      gap: 8px;
-      font-size: 13px;
-    }
-
-    .emoji-btn svg {
-      width: 28px;
-      height: 28px;
-      display: block;
-    }
-
-    /* Preview & Summary Box */
-    .preview-box {
-      background: #f9fafb;
-      border: 1px solid #d1d5db;
-      border-radius: 8px;
-      padding: 12px;
-      margin-top: 12px;
-      font-size: 14px;
-    }
-
-    .wa-export-box {
-      background: #ffffff;
-      border: 1px solid #86efac;
-      border-radius: 8px;
-      padding: 12px;
-      margin-top: 12px;
-    }
-
-    .delta-pos { color: #047857; font-weight: 700; }
-    .delta-neg { color: #b91c1c; font-weight: 700; }
-    .delta-zero { color: #4b5563; }
-
-    .actions-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    @media (max-width: 480px) {
-      .actions-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .audit-item {
-      padding: 8px 0;
-      border-bottom: 1px solid #e5e7eb;
-      font-size: 13px;
-    }
-
-    .audit-item:last-child {
-      border-bottom: none;
-    }
-
-    .audit-meta {
-      font-size: 11px;
-      color: #6b7280;
-      margin-bottom: 2px;
-    }
-
-    .history-item {
-      border: 1px solid #e5e7eb;
-      border-radius: 8px;
-      padding: 8px 10px;
-      margin-bottom: 8px;
-      background: #ffffff;
-    }
-
-    .tpl-hint {
-      font-size: 11px;
-      color: #6b7280;
-      margin-top: 2px;
-    }
-  </style>
+  <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <div class="container">
     <!-- Global Fatal / Validation Error Banner -->
     <div id="globalErrorBox" class="error-box hidden"></div>
 
-    <!-- Top Card: Title, Acting As, Supabase Cloud Sync -->
-    <div class="card">
+    <!-- Top Header Card: Title, Acting As, Theme Quick Toggle, Supabase Sync -->
+    <header class="card top-card">
       <div class="row-between" style="margin-bottom: 10px;">
-        <h1>WhatsApp Points Scorer</h1>
+        <div class="row-inline" style="gap: 8px;">
+          <h1>WhatsApp Points Scorer</h1>
+          <span id="customRulesBadge" class="pill custom hidden">Custom Rules</span>
+        </div>
         <div class="row-inline">
           <span id="payloadSizePill" class="pill">0.0 KB</span>
           <span id="syncStatusPill" class="pill">Connecting...</span>
+          <button type="button" id="btnQuickTheme" class="icon-btn" title="Toggle Dark/Light Theme" aria-label="Toggle Dark/Light Theme">🌙</button>
         </div>
       </div>
 
@@ -542,7 +40,7 @@
           <div>
             <label class="field-label" for="inputRoomId">Room Name / ID</label>
             <input type="text" id="inputRoomId" placeholder="main">
-            <div class="tpl-hint">All players using the same Room ID share the exact same live scores.</div>
+            <div class="tpl-hint">All players using the same Room ID share the exact same live scores &amp; custom rules.</div>
           </div>
           <div>
             <label class="field-label" for="inputSupabaseUrl">Supabase Project URL</label>
@@ -566,125 +64,336 @@
       </details>
 
       <div id="syncNoticeBox" class="info-box hidden"></div>
-    </div>
+    </header>
 
-    <!-- Live Standings & Quick Edit -->
-    <div class="card">
-      <div class="row-between" style="margin-bottom: 8px;">
-        <div>
-          <div class="row-inline" style="gap: 8px;">
-            <h2 style="margin: 0;">Live Standings</h2>
-            <span id="prizeBankPill" class="pill bank">Prize Bank: 0 pts</span>
-          </div>
-          <div id="roundBanner" class="muted" style="margin-top: 4px;"></div>
-        </div>
-        <button type="button" id="btnToggleQuickEdit" class="small">Edit Names / Scores</button>
-      </div>
+    <!-- Main Navigation Tabs -->
+    <nav class="tab-bar" role="tablist" aria-label="Main Sections">
+      <button type="button" class="tab-btn active" role="tab" data-tab="play" aria-selected="true">🎯 Play</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="rules" aria-selected="false">📖 Rules</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="stats" aria-selected="false">📊 Stats</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="history" aria-selected="false">📜 History</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="settings" aria-selected="false">⚙️ Settings</button>
+    </nav>
 
-      <div class="table-wrap">
-        <table aria-label="Current Standings">
-          <thead>
-            <tr>
-              <th>Player</th>
-              <th class="num">Last</th>
-              <th class="num">Score</th>
-            </tr>
-          </thead>
-          <tbody id="standingsBody"></tbody>
-        </table>
-      </div>
-
-      <!-- Inline Quick Editor -->
-      <div id="quickEditPanel" class="hidden" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb;">
-        <h3>Edit Players, Scores &amp; Prize Bank</h3>
-        <div id="quickEditList" class="stack"></div>
-        <div style="margin-top: 10px;">
-          <label class="field-label" for="inputPrizeBankOverride">Prize Bank (Accumulated Pot)</label>
-          <input type="number" inputmode="numeric" id="inputPrizeBankOverride" min="0">
-        </div>
-        <div class="row-inline" style="margin-top: 10px;">
-          <button type="button" id="btnSaveQuickEdit" class="primary" style="flex: 1;">Save Changes</button>
-          <button type="button" id="btnCancelQuickEdit">Cancel</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Round Entry -->
-    <div class="card">
-      <div class="row-between" style="margin-bottom: 10px;">
-        <h2 style="margin: 0;">Round Entry</h2>
-        <div class="row-inline">
-          <label class="muted" for="inputDay">Day:</label>
-          <input type="number" id="inputDay" min="1" style="width: 72px; min-height: 36px; padding: 4px 8px;">
-          <select id="selectSlot" style="width: 96px; min-height: 36px; padding: 4px 8px;">
-            <option value="10:00">10:00</option>
-            <option value="20:00">20:00</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="muted" style="margin-bottom: 10px;">
-        Imp is determined retroactively (uniquely farthest from Avg A; Imp ties lose -1,000 and pass to next farthest). Players within 2 of Imp lose -500. Imp resolves normally, then resets before passive payout.
-      </div>
-
-      <div id="playerInputsContainer"></div>
-
-      <div id="roundErrorBox" class="error-box hidden" style="margin-top: 10px; margin-bottom: 0;"></div>
-
-      <div class="actions-grid">
-        <button type="button" id="btnPreview">Preview Results</button>
-        <button type="button" id="btnSaveRound" class="primary">Save Round</button>
-        <button type="button" id="btnCopyHebrewSummary" class="whatsapp" style="grid-column: 1 / -1;">Copy WhatsApp Message (עברית)</button>
-        <button type="button" id="btnCopySummary">Copy Detailed Breakdown</button>
-        <button type="button" id="btnUndoRound" class="danger">Undo Last Round</button>
-      </div>
-      <div id="actionFeedback" class="muted" style="margin-top: 8px;"></div>
-
-      <!-- Formatted Hebrew WhatsApp Export Box (Editable Copy-Paste) -->
-      <div id="waExportContainer" class="wa-export-box hidden">
+    <!-- ===================================================================== -->
+    <!-- TAB 1: PLAY (Standings + Round Entry)                                 -->
+    <!-- ===================================================================== -->
+    <section id="tab-play" class="tab-panel">
+      <!-- Live Standings & Quick Edit -->
+      <div class="card">
         <div class="row-between" style="margin-bottom: 8px;">
-          <strong style="font-size: 14px;">WhatsApp Message Preview (Ready to Copy-Paste)</strong>
-          <button type="button" id="btnCopyFromBox" class="whatsapp small">Copy Text</button>
-        </div>
-        <textarea id="waExportTextarea" class="wa-output" aria-label="Formatted WhatsApp Message"></textarea>
-      </div>
-
-      <!-- Live Preview Output -->
-      <div id="previewContainer" class="preview-box hidden"></div>
-    </div>
-
-    <!-- Public Round History -->
-    <div class="card">
-      <details id="historyDetails">
-        <summary>
-          <span>Public Round History (<span id="historyCount">0</span>)</span>
-        </summary>
-        <div id="historyList" style="margin-top: 10px;"></div>
-      </details>
-    </div>
-
-    <!-- Public Audit & Debug Log (Always Visible) -->
-    <div class="card">
-      <div class="row-between" style="margin-bottom: 6px;">
-        <h2 style="margin: 0;">Public Audit &amp; Debug Log</h2>
-        <span id="auditCount" class="muted">0 entries</span>
-      </div>
-      <div id="auditLogList"></div>
-    </div>
-
-    <!-- Settings & Backup -->
-    <div class="card">
-      <details id="settingsDetails">
-        <summary><span>Settings &amp; Backup</span></summary>
-        <div class="stack" style="margin-top: 12px;">
           <div>
-            <label class="field-label" for="selectMaxNumber">Number Range</label>
-            <select id="selectMaxNumber">
-              <option value="99">0 to 99 (Standard)</option>
-              <option value="999">0 to 999 (Legacy)</option>
+            <div class="row-inline" style="gap: 8px;">
+              <h2 style="margin: 0;">Live Standings</h2>
+              <span id="prizeBankPill" class="pill bank">Prize Bank: 0 pts</span>
+            </div>
+            <div id="roundBanner" class="muted" style="margin-top: 4px;"></div>
+          </div>
+          <button type="button" id="btnToggleQuickEdit" class="small">Edit Players / Scores</button>
+        </div>
+
+        <div class="table-wrap">
+          <table aria-label="Current Standings">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Player</th>
+                <th class="num">Last</th>
+                <th class="num">Score</th>
+              </tr>
+            </thead>
+            <tbody id="standingsBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Inline Quick Editor (Supports Adding/Removing Players & Color Badges) -->
+        <div id="quickEditPanel" class="hidden" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
+          <div class="row-between" style="margin-bottom: 8px;">
+            <h3 style="margin: 0;">Edit Players, Scores &amp; Prize Bank</h3>
+            <button type="button" id="btnAddPlayer" class="small">+ Add Player</button>
+          </div>
+          <div id="quickEditList" class="stack"></div>
+          <div style="margin-top: 10px;">
+            <label class="field-label" for="inputPrizeBankOverride">Prize Bank (Accumulated Pot)</label>
+            <input type="number" inputmode="numeric" id="inputPrizeBankOverride" min="0">
+          </div>
+          <div class="row-inline" style="margin-top: 10px;">
+            <button type="button" id="btnSaveQuickEdit" class="primary" style="flex: 1;">Save Changes</button>
+            <button type="button" id="btnCancelQuickEdit">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Round Entry -->
+      <div class="card">
+        <div class="row-between" style="margin-bottom: 10px;">
+          <h2 style="margin: 0;">Round Entry</h2>
+          <div class="row-inline">
+            <label class="muted" for="inputDay">Day:</label>
+            <input type="number" id="inputDay" min="1" style="width: 72px; min-height: 36px; padding: 4px 8px;">
+            <select id="selectSlot" style="width: 104px; min-height: 36px; padding: 4px 8px;"></select>
+          </div>
+        </div>
+
+        <div id="roundRuleHint" class="muted" style="margin-bottom: 10px;"></div>
+
+        <!-- Quick Tools: Paste from WhatsApp / Random Fill / Clear -->
+        <details id="quickFillDetails" style="margin-bottom: 10px;">
+          <summary><span>⚡ Quick Paste / Fill Tools</span></summary>
+          <div class="stack" style="margin-top: 10px;">
+            <div>
+              <label class="field-label" for="quickPasteArea">Quick Paste Choices (one line per player)</label>
+              <textarea id="quickPasteArea" placeholder="Examples:&#10;Player 1: 42 1 🔥&#10;Player 2 17 0 🧲&#10;Player 3 absent"></textarea>
+              <div class="tpl-hint">Format: <code>Name Number Remainder Emoji</code> (supports emoji icons or English/Hebrew names like fire/אש, rock/אבן, magnet/מגנט, absent/נעדר).</div>
+            </div>
+            <div class="row-inline">
+              <button type="button" id="btnParseQuickPaste" class="primary small" style="flex: 1;">Apply Pasted Inputs</button>
+              <button type="button" id="btnRandomFill" class="small">🎲 Random Test Fill</button>
+              <button type="button" id="btnClearForm" class="small">Clear</button>
+            </div>
+            <div id="quickFillFeedback" class="muted"></div>
+          </div>
+        </details>
+
+        <div id="playerInputsContainer"></div>
+
+        <div id="roundErrorBox" class="error-box hidden" style="margin-top: 10px; margin-bottom: 0;"></div>
+
+        <div class="actions-grid">
+          <button type="button" id="btnPreview">Preview Results</button>
+          <button type="button" id="btnSaveRound" class="primary">Save Round</button>
+          <button type="button" id="btnCopyHebrewSummary" class="whatsapp" style="grid-column: 1 / -1;">Copy WhatsApp Message (עברית)</button>
+          <button type="button" id="btnCopySummary">Copy Detailed Breakdown</button>
+          <button type="button" id="btnUndoRound" class="danger">Undo Last Round</button>
+        </div>
+        <div id="actionFeedback" class="muted" style="margin-top: 8px;"></div>
+
+        <!-- Formatted Hebrew WhatsApp Export Box (Editable Copy-Paste) -->
+        <div id="waExportContainer" class="wa-export-box hidden">
+          <div class="row-between" style="margin-bottom: 8px;">
+            <strong style="font-size: 14px;">WhatsApp Message Preview (Ready to Copy-Paste)</strong>
+            <button type="button" id="btnCopyFromBox" class="whatsapp small">Copy Text</button>
+          </div>
+          <textarea id="waExportTextarea" class="wa-output" aria-label="Formatted WhatsApp Message"></textarea>
+        </div>
+
+        <!-- Live Preview Output -->
+        <div id="previewContainer" class="preview-box hidden"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: FULL RULES & EDGE CASES                                        -->
+    <!-- ===================================================================== -->
+    <section id="tab-rules" class="tab-panel hidden">
+      <div class="card">
+        <div class="row-between" style="margin-bottom: 10px;">
+          <div>
+            <h2 style="margin: 0;">Full Rules &amp; Edge Cases</h2>
+            <div class="muted">Automatically reflects your active custom rule values.</div>
+          </div>
+          <div class="row-inline">
+            <button type="button" id="btnRulesLangEn" class="small primary">English</button>
+            <button type="button" id="btnRulesLangHe" class="small">עברית</button>
+          </div>
+        </div>
+
+        <div class="row-inline" style="margin-bottom: 10px;">
+          <input type="text" id="inputRulesSearch" placeholder="Search rules or edge cases (e.g. magnet, imp, tie, bank, floor)..." style="flex: 1;">
+          <button type="button" id="btnCopyRulesWa" class="whatsapp small">Copy Rules for WhatsApp</button>
+        </div>
+        <div id="rulesFeedback" class="muted" style="margin-bottom: 8px;"></div>
+
+        <div id="rulesContent" class="stack"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: STATS & SCORE CHART                                            -->
+    <!-- ===================================================================== -->
+    <section id="tab-stats" class="tab-panel hidden">
+      <div class="card">
+        <div class="row-between" style="margin-bottom: 10px;">
+          <h2 style="margin: 0;">Score Progression</h2>
+          <span id="statsRoundsCount" class="muted">0 rounds</span>
+        </div>
+        <div id="scoreChartContainer" class="chart-box"></div>
+      </div>
+
+      <div class="card">
+        <h2>Highlights &amp; Records</h2>
+        <div id="statsHighlightsGrid" class="stats-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2>Player Breakdown</h2>
+        <div class="table-wrap">
+          <table aria-label="Player Statistics">
+            <thead>
+              <tr>
+                <th>Player</th>
+                <th class="num">Avg Δ</th>
+                <th class="num">Best</th>
+                <th class="num">Worst</th>
+                <th class="num">Imp</th>
+                <th class="num">Rem✓</th>
+                <th class="num">Avg✓</th>
+                <th class="num">Top Emoji</th>
+              </tr>
+            </thead>
+            <tbody id="statsPlayerBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: PUBLIC ROUND HISTORY & AUDIT LOG                               -->
+    <!-- ===================================================================== -->
+    <section id="tab-history" class="tab-panel hidden">
+      <div class="card">
+        <div class="row-between" style="margin-bottom: 10px;">
+          <h2 style="margin: 0;">Public Round History (<span id="historyCount">0</span>)</h2>
+          <button type="button" id="btnExportCsv" class="small">Export CSV</button>
+        </div>
+        <div class="row-inline" style="margin-bottom: 10px;">
+          <input type="text" id="inputHistoryFilter" placeholder="Filter by Day, Player, Emoji, or Imp..." style="flex: 1;">
+        </div>
+        <div id="historyList"></div>
+      </div>
+
+      <div class="card">
+        <div class="row-between" style="margin-bottom: 6px;">
+          <h2 style="margin: 0;">Public Audit &amp; Debug Log</h2>
+          <span id="auditCount" class="muted">0 entries</span>
+        </div>
+        <div id="auditLogList"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: SETTINGS, CUSTOMIZATION & BACKUP                               -->
+    <!-- ===================================================================== -->
+    <section id="tab-settings" class="tab-panel hidden">
+      <!-- Appearance & Device Preferences -->
+      <div class="card">
+        <h2>Appearance &amp; Device Preferences</h2>
+        <div class="muted" style="margin-bottom: 10px;">Saved only on this device (won't change other players' screens).</div>
+        <div class="settings-grid">
+          <div>
+            <label class="field-label" for="selectTheme">Theme</label>
+            <select id="selectTheme">
+              <option value="auto">Auto (System)</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
             </select>
           </div>
+          <div>
+            <label class="field-label" for="selectAccent">Accent Color</label>
+            <select id="selectAccent">
+              <option value="slate">Slate (Classic)</option>
+              <option value="emerald">Emerald (WhatsApp)</option>
+              <option value="indigo">Indigo</option>
+              <option value="amber">Amber</option>
+              <option value="rose">Rose</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="selectAutoPoll">Cloud Auto-Refresh</label>
+            <select id="selectAutoPoll">
+              <option value="0">Manual / On Tab Focus (Default)</option>
+              <option value="15">Every 15 seconds</option>
+              <option value="30">Every 30 seconds</option>
+              <option value="60">Every 60 seconds</option>
+            </select>
+          </div>
+          <div style="display: flex; align-items: flex-end;">
+            <label class="checkbox-row" style="min-height: 44px;">
+              <input type="checkbox" id="chkCompactMode">
+              <span>Compact Mobile Layout</span>
+            </label>
+          </div>
+        </div>
+      </div>
 
+      <!-- Game Rules Customization (Synced Across Room) -->
+      <div class="card">
+        <div class="row-between" style="margin-bottom: 8px;">
+          <div>
+            <h2 style="margin: 0;">Game Rules Customization</h2>
+            <div class="muted">Synced across everyone in this room.</div>
+          </div>
+          <button type="button" id="btnResetRules" class="small">Reset to Standard</button>
+        </div>
+
+        <div class="row-inline" style="margin-bottom: 12px;">
+          <span class="muted" style="font-weight: 600;">Presets:</span>
+          <button type="button" class="small" data-preset="standard">Standard (0–99)</button>
+          <button type="button" class="small" data-preset="highStakes">High Stakes (2×)</button>
+          <button type="button" class="small" data-preset="chaos">Chaos (0–999)</button>
+        </div>
+
+        <div class="settings-grid">
+          <div>
+            <label class="field-label" for="rule_maxNumber">Max Number (0 to X)</label>
+            <input type="number" id="rule_maxNumber" min="5" max="9999" data-rule="maxNumber">
+          </div>
+          <div>
+            <label class="field-label" for="rule_remainderDivisor">Remainder Divisor (S % D)</label>
+            <input type="number" id="rule_remainderDivisor" min="2" max="10" data-rule="remainderDivisor">
+          </div>
+          <div>
+            <label class="field-label" for="rule_avgTiePenalty">Closest-to-Avg Tie Penalty</label>
+            <input type="number" id="rule_avgTiePenalty" min="0" data-rule="avgTiePenalty">
+          </div>
+          <div>
+            <label class="field-label" for="rule_impTiePenalty">Imp Tie Penalty</label>
+            <input type="number" id="rule_impTiePenalty" min="0" data-rule="impTiePenalty">
+          </div>
+          <div>
+            <label class="field-label" for="rule_impProximityRange">Imp Proximity Range (±N)</label>
+            <input type="number" id="rule_impProximityRange" min="0" max="50" data-rule="impProximityRange">
+          </div>
+          <div>
+            <label class="field-label" for="rule_impProximityPenalty">Imp Proximity Penalty</label>
+            <input type="number" id="rule_impProximityPenalty" min="0" data-rule="impProximityPenalty">
+          </div>
+          <div>
+            <label class="field-label" for="rule_bankSoloBonus">Bank Emoji Solo Bonus</label>
+            <input type="number" id="rule_bankSoloBonus" min="0" data-rule="bankSoloBonus">
+          </div>
+          <div>
+            <label class="field-label" for="rule_rpsSoloBonus">RPS Solo / All-Same Bonus</label>
+            <input type="number" id="rule_rpsSoloBonus" min="0" data-rule="rpsSoloBonus">
+          </div>
+          <div>
+            <label class="field-label" for="rule_rpsTrianglePenalty">RPS 3-Way Triangle Penalty</label>
+            <input type="number" id="rule_rpsTrianglePenalty" min="0" data-rule="rpsTrianglePenalty">
+          </div>
+          <div>
+            <label class="field-label" for="rule_magnetStealAmount">Magnet Steal (per Solo Bank)</label>
+            <input type="number" id="rule_magnetStealAmount" min="0" data-rule="magnetStealAmount">
+          </div>
+          <div>
+            <label class="field-label" for="rule_magnetMissPenalty">Magnet Miss Penalty</label>
+            <input type="number" id="rule_magnetMissPenalty" min="0" data-rule="magnetMissPenalty">
+          </div>
+          <div>
+            <label class="field-label" for="rule_magnetCollisionPenalty">Magnet Collision Penalty</label>
+            <input type="number" id="rule_magnetCollisionPenalty" min="0" data-rule="magnetCollisionPenalty">
+          </div>
+          <div>
+            <label class="field-label" for="rule_absentPenalty">Absent Penalty</label>
+            <input type="number" id="rule_absentPenalty" min="0" data-rule="absentPenalty">
+          </div>
+          <div>
+            <label class="field-label" for="rule_nearAvgRange">Near-Avg 50% Bank Distance</label>
+            <input type="number" id="rule_nearAvgRange" min="0" max="10" data-rule="nearAvgRange">
+            <div class="tpl-hint">Set to 0 to disable Near-Avg 50% bank payouts.</div>
+          </div>
+        </div>
+
+        <div class="stack" style="margin-top: 12px;">
           <div>
             <label class="field-label" for="selectImpMode">Imp Passive Payout Calculation</label>
             <select id="selectImpMode">
@@ -701,2170 +410,161 @@
             </select>
           </div>
 
-          <hr style="border: none; border-top: 1px solid #e5e7eb; width: 100%;">
-
-          <!-- Editable Hebrew WhatsApp Templates -->
-          <details id="templatesDetails">
-            <summary><span>WhatsApp Message Templates (עריכת ניסוחים)</span></summary>
-            <div class="stack" style="margin-top: 10px;">
-              <div class="muted">
-                Edit how emoji battles, collisions, and events appear in the Hebrew WhatsApp message.
-              </div>
-
-              <label class="checkbox-row">
-                <input type="checkbox" id="chkWaIncludeBank">
-                <span>Include Prize Bank (קופה) line in WhatsApp message</span>
-              </label>
-
-              <label class="checkbox-row">
-                <input type="checkbox" id="chkWaIncludeScores">
-                <span>Include updated standings at bottom of WhatsApp message</span>
-              </label>
-
-              <div>
-                <label class="field-label" for="tpl_clouds">Clouds Collision (😶‍🌫️)</label>
-                <input type="text" id="tpl_clouds" class="rtl-input" data-tpl="clouds">
-                <div class="tpl-hint">Placeholders: {names}, {emoji}</div>
-              </div>
-
-              <div>
-                <label class="field-label" for="tpl_hat">Top Hat Collision (🎩)</label>
-                <input type="text" id="tpl_hat" class="rtl-input" data-tpl="hat">
-                <div class="tpl-hint">Placeholders: {names}, {emoji}</div>
-              </div>
-
-              <div>
-                <label class="field-label" for="tpl_skull">Skull Collision (💀)</label>
-                <input type="text" id="tpl_skull" class="rtl-input" data-tpl="skull">
-                <div class="tpl-hint">Placeholders: {names}, {emoji}</div>
-              </div>
-
-              <div>
-                <label class="field-label" for="tpl_fire">Fire Collision (🔥)</label>
-                <input type="text" id="tpl_fire" class="rtl-input" data-tpl="fire">
-                <div class="tpl-hint">Placeholders: {names}, {emoji}</div>
-              </div>
-
-              <div>
-                <label class="field-label" for="tpl_rpsRockScissors">RPS: Rock beats Scissors (🪨 &gt; ✂️)</label>
-                <input type="text" id="tpl_rpsRockScissors" class="rtl-input" data-tpl="rpsRockScissors">
-                <div class="tpl-hint">Placeholders: {winners}, {losers}</div>
-              </div>
-
-              <div>
-                <label class="field-label" for="tpl_rpsScissorsPaper">RPS: Scissors beats Paper (✂️ &gt; 📃)</label>
-                <input type="text" id="tpl_rpsScissorsPaper" class="rtl-input" data-tpl="rpsScissorsPaper">
-                <div class="tpl-hint">Placeholders: {winners}, {losers}</div>
-              </div>
-
-              <div>
-                <label class="field-label" for="tpl_rpsPaperRock">RPS: Paper beats Rock (📃 &gt; 🪨)</label>
-                <input type="text" id="tpl_rpsPaperRock" class="rtl-input" data-tpl="rpsPaperRock">
-                <div class="tpl-hint">Placeholders: {winners}, {losers}</div>
-              </div>
-
-              <div>
-                <label class="field-label" for="tpl_rpsTriangle">RPS: 3-Way Triangle (-500)</label>
-                <input type="text" id="tpl_rpsTriangle" class="rtl-input" data-tpl="rpsTriangle">
-                <div class="tpl-hint">Placeholders: {names}</div>
-              </div>
-
-              <div>
-                <label class="field-label" for="tpl_magnetSteal">Magnet Steal (🧲 steals 350)</label>
-                <input type="text" id="tpl_magnetSteal" class="rtl-input" data-tpl="magnetSteal">
-                <div class="tpl-hint">Placeholders: {winner}, {targets}, {amount}</div>
-              </div>
-
-              <div>
-                <label class="field-label" for="tpl_magnetMiss">Magnet Miss (🧲 -500)</label>
-                <input type="text" id="tpl_magnetMiss" class="rtl-input" data-tpl="magnetMiss">
-                <div class="tpl-hint">Placeholders: {names}</div>
-              </div>
-
-              <div>
-                <label class="field-label" for="tpl_magnetCollision">Magnet Collision (🧲 -1,000)</label>
-                <input type="text" id="tpl_magnetCollision" class="rtl-input" data-tpl="magnetCollision">
-                <div class="tpl-hint">Placeholders: {names}</div>
-              </div>
-
-              <div>
-                <label class="field-label" for="tpl_impTie">Imp Tie Penalty (-1,000)</label>
-                <input type="text" id="tpl_impTie" class="rtl-input" data-tpl="impTie">
-                <div class="tpl-hint">Placeholders: {names}</div>
-              </div>
-
-              <div>
-                <label class="field-label" for="tpl_impProx">Imp Proximity Penalty (-500)</label>
-                <input type="text" id="tpl_impProx" class="rtl-input" data-tpl="impProx">
-                <div class="tpl-hint">Placeholders: {names}, {imp}</div>
-              </div>
-
-              <div class="row-inline">
-                <button type="button" id="btnSaveTemplates" class="primary" style="flex: 1;">Save Templates</button>
-                <button type="button" id="btnResetTemplates">Reset Defaults</button>
-              </div>
-              <div id="templatesFeedback" class="muted"></div>
-            </div>
-          </details>
-
-          <hr style="border: none; border-top: 1px solid #e5e7eb; width: 100%;">
-
           <div>
-            <h3>Offline Snapshot &amp; JSON Backup</h3>
-            <div class="stack">
-              <button type="button" id="btnCopyOfflineLink">Copy Offline Snapshot Link (#state=...)</button>
-              <button type="button" id="btnExportJson">Export JSON to Box Below</button>
-              <textarea id="jsonArea" placeholder="Exported JSON appears here, or paste JSON here to import..."></textarea>
-              <button type="button" id="btnImportJson">Import JSON from Box Above</button>
-              <div id="backupFeedback" class="muted"></div>
-            </div>
+            <label class="field-label" for="inputTimeSlots">Daily Round Time Slots (comma-separated)</label>
+            <input type="text" id="inputTimeSlots" placeholder="10:00, 20:00">
+            <div class="tpl-hint">Controls automatic schedule progression when saving rounds (e.g., 10:00, 15:00, 20:00).</div>
           </div>
 
-          <hr style="border: none; border-top: 1px solid #e5e7eb; width: 100%;">
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkAllowNegative">
+            <span>Allow Negative Scores (disable 0-point score floor)</span>
+          </label>
 
-          <div>
-            <h3>Danger Zone</h3>
-            <button type="button" id="btnResetAll" class="danger" style="width: 100%;">Reset All Data</button>
-            <div id="resetConfirmRow" class="row-inline hidden" style="margin-top: 8px;">
-              <span class="muted" style="color: #b91c1c; font-weight: 600;">Confirm full reset?</span>
-              <button type="button" id="btnConfirmReset" class="danger small">Yes, Reset Everything</button>
-              <button type="button" id="btnCancelReset" class="small">Cancel</button>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkEnablePrizeBank">
+            <span>Enable Prize Bank (Exact &amp; Near Average pot payouts)</span>
+          </label>
+
+          <button type="button" id="btnSaveRules" class="primary">Save Custom Rules</button>
+          <div id="rulesSettingsFeedback" class="muted"></div>
+        </div>
+      </div>
+
+      <!-- Editable Hebrew WhatsApp Templates -->
+      <div class="card">
+        <details id="templatesDetails">
+          <summary><span>WhatsApp Message Templates (עריכת ניסוחים)</span></summary>
+          <div class="stack" style="margin-top: 10px;">
+            <div class="muted">
+              Customize how emoji battles, collisions, headers, and standings appear in the Hebrew WhatsApp export.
             </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkWaIncludeRoundHeader">
+              <span>Include Day &amp; Slot line under title</span>
+            </label>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkWaIncludeBank">
+              <span>Include Prize Bank (קופה) line in WhatsApp message</span>
+            </label>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkWaIncludeScores">
+              <span>Include updated standings at bottom of WhatsApp message</span>
+            </label>
+
+            <div>
+              <label class="field-label" for="tpl_header">Message Title</label>
+              <input type="text" id="tpl_header" class="rtl-input" data-tpl="header">
+            </div>
+            <div>
+              <label class="field-label" for="tpl_clouds">Clouds Collision (😶‍🌫️)</label>
+              <input type="text" id="tpl_clouds" class="rtl-input" data-tpl="clouds">
+              <div class="tpl-hint">Placeholders: {names}, {emoji}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_hat">Top Hat Collision (🎩)</label>
+              <input type="text" id="tpl_hat" class="rtl-input" data-tpl="hat">
+              <div class="tpl-hint">Placeholders: {names}, {emoji}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_skull">Skull Collision (💀)</label>
+              <input type="text" id="tpl_skull" class="rtl-input" data-tpl="skull">
+              <div class="tpl-hint">Placeholders: {names}, {emoji}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_fire">Fire Collision (🔥)</label>
+              <input type="text" id="tpl_fire" class="rtl-input" data-tpl="fire">
+              <div class="tpl-hint">Placeholders: {names}, {emoji}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_rpsRockScissors">RPS: Rock beats Scissors (🪨 &gt; ✂️)</label>
+              <input type="text" id="tpl_rpsRockScissors" class="rtl-input" data-tpl="rpsRockScissors">
+              <div class="tpl-hint">Placeholders: {winners}, {losers}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_rpsScissorsPaper">RPS: Scissors beats Paper (✂️ &gt; 📃)</label>
+              <input type="text" id="tpl_rpsScissorsPaper" class="rtl-input" data-tpl="rpsScissorsPaper">
+              <div class="tpl-hint">Placeholders: {winners}, {losers}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_rpsPaperRock">RPS: Paper beats Rock (📃 &gt; 🪨)</label>
+              <input type="text" id="tpl_rpsPaperRock" class="rtl-input" data-tpl="rpsPaperRock">
+              <div class="tpl-hint">Placeholders: {winners}, {losers}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_rpsTriangle">RPS: 3-Way Triangle</label>
+              <input type="text" id="tpl_rpsTriangle" class="rtl-input" data-tpl="rpsTriangle">
+              <div class="tpl-hint">Placeholders: {names}, {penalty}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_magnetSteal">Magnet Steal (🧲)</label>
+              <input type="text" id="tpl_magnetSteal" class="rtl-input" data-tpl="magnetSteal">
+              <div class="tpl-hint">Placeholders: {winner}, {targets}, {amount}, {stealEach}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_magnetMiss">Magnet Miss (🧲)</label>
+              <input type="text" id="tpl_magnetMiss" class="rtl-input" data-tpl="magnetMiss">
+              <div class="tpl-hint">Placeholders: {names}, {penalty}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_magnetCollision">Magnet Collision (🧲)</label>
+              <input type="text" id="tpl_magnetCollision" class="rtl-input" data-tpl="magnetCollision">
+              <div class="tpl-hint">Placeholders: {names}, {penalty}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_impTie">Imp Tie Penalty</label>
+              <input type="text" id="tpl_impTie" class="rtl-input" data-tpl="impTie">
+              <div class="tpl-hint">Placeholders: {names}, {penalty}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_impProx">Imp Proximity Penalty</label>
+              <input type="text" id="tpl_impProx" class="rtl-input" data-tpl="impProx">
+              <div class="tpl-hint">Placeholders: {names}, {imp}, {penalty}</div>
+            </div>
+
+            <div class="row-inline">
+              <button type="button" id="btnSaveTemplates" class="primary" style="flex: 1;">Save Templates</button>
+              <button type="button" id="btnResetTemplates">Reset Defaults</button>
+            </div>
+            <div id="templatesFeedback" class="muted"></div>
+          </div>
+        </details>
+      </div>
+
+      <!-- Offline Snapshot, JSON & CSV Backup -->
+      <div class="card">
+        <h2>Backup &amp; Danger Zone</h2>
+        <div class="stack">
+          <button type="button" id="btnCopyOfflineLink">Copy Offline Snapshot Link (#state=...)</button>
+          <button type="button" id="btnExportJson">Export JSON to Box Below</button>
+          <textarea id="jsonArea" placeholder="Exported JSON appears here, or paste JSON here to import..."></textarea>
+          <button type="button" id="btnImportJson">Import JSON from Box Above</button>
+          <div id="backupFeedback" class="muted"></div>
+
+          <hr class="divider">
+
+          <button type="button" id="btnResetAll" class="danger" style="width: 100%;">Reset All Data</button>
+          <div id="resetConfirmRow" class="row-inline hidden" style="margin-top: 4px;">
+            <span class="muted" style="color: var(--danger-text); font-weight: 600;">Confirm full reset?</span>
+            <button type="button" id="btnConfirmReset" class="danger small">Yes, Reset Everything</button>
+            <button type="button" id="btnCancelReset" class="small">Cancel</button>
           </div>
         </div>
-      </details>
-    </div>
+      </div>
+    </section>
   </div>
 
-  <script>
-    (function () {
-      'use strict';
-
-      // =========================================================================
-      // SUPABASE CLOUD SYNC CONFIGURATION (500 MB free tier — no 32 KB cap!)
-      // Uses only the safe public Project URL + Publishable Key.
-      // Never put your PostgreSQL password or secret service_role key in HTML.
-      // =========================================================================
-      const DEFAULT_SUPABASE_URL = "https://spckmxvlogzskosghfwz.supabase.co";
-      const DEFAULT_SUPABASE_KEY = "sb_publishable_QPUN28FGxLYQC9wWep-MwA_4zVL0Jc4";
-      const DEFAULT_ROOM_ID = "main";
-      const SUPABASE_TABLE = "game_rooms";
-
-      const STORAGE_KEY = 'wa_points_scorer_v3';
-      const SUPABASE_CFG_KEY = 'wa_points_scorer_supabase_v1';
-      const ACTOR_KEY = 'wa_points_scorer_actor_v3';
-
-      // =========================================================================
-      // DEFAULT HEBREW WHATSAPP MESSAGE TEMPLATES (EDITABLE IN SETTINGS)
-      // =========================================================================
-      const DEFAULT_TEMPLATES = {
-        clouds: '{names} עלו לשמיים עם {emoji}!',
-        hat: '{names} נעלמו בתוך הכובע {emoji}!',
-        skull: '{names} הפכו לגולגולת {emoji}!',
-        fire: '{names} נשרפו ב{emoji}!',
-        rpsRockScissors: '{winners} שבחר 🪨 שבר את {losers} שבחר ✂️!',
-        rpsScissorsPaper: '{winners} שבחר ✂️ גזר את {losers} שבחר 📃!',
-        rpsPaperRock: '{winners} שבחר 📃 עטף את {losers} שבחר 🪨!',
-        rpsTriangle: 'משולש אבן-נייר-מספריים! {names} הפסידו 500-!',
-        magnetSteal: '{winner} עם 🧲 מגנט 350 מ{targets} (סה"כ +{amount})!',
-        magnetMiss: '{names} בחר 🧲 אבל לא היה ממי לגנוב (500-)!',
-        magnetCollision: '{names} נדבקו אחד לשני עם 🧲 (1,000-)!',
-        impTie: 'תיקו על אימפוסטר (1,000-): {names}!',
-        impProx: 'קרוב לאימפוסטר (500-): {names}!'
-      };
-
-      // =========================================================================
-      // EMOJI DEFINITIONS & CUSTOM INLINE SVGS (8 OPTIONS / 3 GROUPS)
-      // =========================================================================
-      const EMOJIS = [
-        {
-          id: 'clouds',
-          group: 'bank',
-          label: 'Clouds',
-          unicode: '😶‍🌫️',
-          svg: `<svg viewBox="0 0 36 36" aria-hidden="true">
-            <circle cx="18" cy="17" r="11" fill="#FDE047" stroke="#CA8A04" stroke-width="1.3"/>
-            <circle cx="14.5" cy="14.5" r="1.4" fill="#1F2937"/>
-            <circle cx="21.5" cy="14.5" r="1.4" fill="#1F2937"/>
-            <path d="M14.5 19.5 Q18 22 21.5 19.5" fill="none" stroke="#1F2937" stroke-width="1.4" stroke-linecap="round"/>
-            <path d="M5 24 C3 24 2 21 4.5 19.5 C4 16.5 7.5 15 10 16.5 C12 14.5 16 15.5 16.5 18 C18.5 17 21 18.5 21 20.5 C23 20 25 22 23.5 24 Z" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.1"/>
-            <path d="M13 28 C10.5 28 10 24.5 12.5 23.5 C13 20.5 16.5 19.5 19 21 C21.5 18.5 26 19.5 27 22.5 C29.5 22.5 31 24.5 30.5 26.5 C32 27.5 30.5 29.5 28 29.5 L13 29.5 Z" fill="#F9FAFB" stroke="#9CA3AF" stroke-width="1.1"/>
-          </svg>`
-        },
-        {
-          id: 'hat',
-          group: 'bank',
-          label: 'Top Hat',
-          unicode: '🎩',
-          svg: `<svg viewBox="0 0 36 36" aria-hidden="true">
-            <rect x="10" y="7" width="16" height="17" rx="2" fill="#1F2937" stroke="#111827" stroke-width="1.2"/>
-            <rect x="10" y="19" width="16" height="3.5" fill="#DC2626"/>
-            <ellipse cx="18" cy="25" rx="14" ry="4" fill="#374151" stroke="#111827" stroke-width="1.2"/>
-          </svg>`
-        },
-        {
-          id: 'skull',
-          group: 'bank',
-          label: 'Skull',
-          unicode: '💀',
-          svg: `<svg viewBox="0 0 36 36" aria-hidden="true">
-            <path d="M18 5 C10.5 5 6 10 6 16.5 C6 21 8.5 24 11 25.5 L11 29.5 C11 30.5 12 31 13 31 L23 31 C24 31 25 30.5 25 29.5 L25 25.5 C27.5 24 30 21 30 16.5 C30 10 25.5 5 18 5 Z" fill="#F9FAFB" stroke="#374151" stroke-width="1.4"/>
-            <circle cx="13.5" cy="17.5" r="3" fill="#1F2937"/>
-            <circle cx="22.5" cy="17.5" r="3" fill="#1F2937"/>
-            <path d="M18 20.5 L16.5 23.5 L19.5 23.5 Z" fill="#1F2937"/>
-            <line x1="15" y1="27" x2="15" y2="31" stroke="#374151" stroke-width="1.3"/>
-            <line x1="18" y1="27" x2="18" y2="31" stroke="#374151" stroke-width="1.3"/>
-            <line x1="21" y1="27" x2="21" y2="31" stroke="#374151" stroke-width="1.3"/>
-          </svg>`
-        },
-        {
-          id: 'fire',
-          group: 'bank',
-          label: 'Fire',
-          unicode: '🔥',
-          svg: `<svg viewBox="0 0 36 36" aria-hidden="true">
-            <path d="M18 4 C18 4 27 11.5 27 20.5 C27 26.5 23 31 18 31 C13 31 9 26.5 9 20.5 C9 16 11.5 13 13 11.5 C12.5 14 13.5 15.5 14.5 16 C14 11 16.5 7 18 4 Z" fill="#F97316" stroke="#C2410C" stroke-width="1.2"/>
-            <path d="M18 14 C18 14 23 18.5 23 23 C23 26.5 20.8 29 18 29 C15.2 29 13 26.5 13 23 C13 20 15 17 18 14 Z" fill="#FACC15"/>
-          </svg>`
-        },
-        {
-          id: 'rock',
-          group: 'rps',
-          label: 'Rock',
-          unicode: '🪨',
-          svg: `<svg viewBox="0 0 36 36" aria-hidden="true">
-            <polygon points="7,24 11,11 21,7 29,14 30,25 20,30 9,29" fill="#9CA3AF" stroke="#374151" stroke-width="1.3" stroke-linejoin="round"/>
-            <polygon points="11,11 21,7 22,17 12,18" fill="#D1D5DB"/>
-            <polygon points="21,7 29,14 22,17" fill="#6B7280"/>
-            <polygon points="22,17 29,14 30,25 20,30" fill="#4B5563"/>
-            <polygon points="7,24 12,18 22,17 20,30 9,29" fill="#9CA3AF"/>
-          </svg>`
-        },
-        {
-          id: 'paper',
-          group: 'rps',
-          label: 'Paper',
-          unicode: '📃',
-          svg: `<svg viewBox="0 0 36 36" aria-hidden="true">
-            <path d="M9 5 L22 5 L28 11 L28 31 L9 31 Z" fill="#FFFFFF" stroke="#374151" stroke-width="1.4" stroke-linejoin="round"/>
-            <path d="M22 5 L22 11 L28 11 Z" fill="#E5E7EB" stroke="#374151" stroke-width="1.2" stroke-linejoin="round"/>
-            <line x1="13" y1="15" x2="24" y2="15" stroke="#6B7280" stroke-width="1.6" stroke-linecap="round"/>
-            <line x1="13" y1="20" x2="24" y2="20" stroke="#6B7280" stroke-width="1.6" stroke-linecap="round"/>
-            <line x1="13" y1="25" x2="20" y2="25" stroke="#6B7280" stroke-width="1.6" stroke-linecap="round"/>
-          </svg>`
-        },
-        {
-          id: 'scissors',
-          group: 'rps',
-          label: 'Scissors',
-          unicode: '✂️',
-          svg: `<svg viewBox="0 0 36 36" aria-hidden="true">
-            <line x1="13" y1="23" x2="28" y2="8" stroke="#6B7280" stroke-width="2.6" stroke-linecap="round"/>
-            <line x1="13" y1="13" x2="28" y2="28" stroke="#9CA3AF" stroke-width="2.6" stroke-linecap="round"/>
-            <circle cx="19" cy="18" r="1.5" fill="#1F2937"/>
-            <circle cx="10" cy="11" r="4.5" fill="none" stroke="#DC2626" stroke-width="2.4"/>
-            <circle cx="10" cy="25" r="4.5" fill="none" stroke="#DC2626" stroke-width="2.4"/>
-          </svg>`
-        },
-        {
-          id: 'magnet',
-          group: 'magnet',
-          label: 'Magnet',
-          unicode: '🧲',
-          svg: `<svg viewBox="0 0 36 36" aria-hidden="true">
-            <path d="M9 7 L9 20 C9 26 13 30 18 30 C23 30 27 26 27 20 L27 7 L21.5 7 L21.5 20 C21.5 22.5 20 24.5 18 24.5 C16 24.5 14.5 22.5 14.5 20 L14.5 7 Z" fill="#DC2626" stroke="#991B1B" stroke-width="1.3" stroke-linejoin="round"/>
-            <rect x="9" y="7" width="5.5" height="5.5" fill="#E5E7EB" stroke="#4B5563" stroke-width="1.2"/>
-            <rect x="21.5" y="7" width="5.5" height="5.5" fill="#E5E7EB" stroke="#4B5563" stroke-width="1.2"/>
-          </svg>`
-        }
-      ];
-
-      const EMOJI_MAP = {};
-      EMOJIS.forEach(e => { EMOJI_MAP[e.id] = e; });
-
-      // =========================================================================
-      // STATE MANAGEMENT & BULLETPROOF NORMALIZATION
-      // =========================================================================
-      function createDefaultState() {
-        return {
-          players: [
-            { id: 'p1', name: 'Player 1', score: 0 },
-            { id: 'p2', name: 'Player 2', score: 0 },
-            { id: 'p3', name: 'Player 3', score: 0 },
-            { id: 'p4', name: 'Player 4', score: 0 }
-          ],
-          prizeBank: 0,
-          day: 1,
-          slot: '10:00',
-          roundNumber: 1,
-          settings: {
-            maxNumber: 99,
-            impPayoutMode: 'bonuses',
-            prizeBankTiming: 'afterLosses',
-            waIncludeBank: true,
-            waIncludeScores: false,
-            templates: { ...DEFAULT_TEMPLATES }
-          },
-          history: [],
-          auditLog: [],
-          rev: 0,
-          updatedAt: Date.now()
-        };
-      }
-
-      function normalizeTemplates(rawTpl) {
-        const out = { ...DEFAULT_TEMPLATES };
-        if (rawTpl && typeof rawTpl === 'object') {
-          Object.keys(DEFAULT_TEMPLATES).forEach(k => {
-            if (typeof rawTpl[k] === 'string' && rawTpl[k].trim()) {
-              out[k] = rawTpl[k].trim();
-            }
-          });
-        }
-        return out;
-      }
-
-      function normalizeState(raw) {
-        const def = createDefaultState();
-        if (!raw || typeof raw !== 'object') return def;
-
-        let players = def.players;
-        if (Array.isArray(raw.players) && raw.players.length === 4) {
-          players = raw.players.map((p, i) => ({
-            id: (p && typeof p.id === 'string' && p.id) ? p.id : 'p' + (i + 1),
-            name: (p && typeof p.name === 'string' && p.name.trim()) ? p.name.trim() : 'Player ' + (i + 1),
-            score: (p && typeof p.score === 'number' && Number.isFinite(p.score)) ? Math.max(0, Math.round(p.score)) : 0
-          }));
-        }
-
-        const prizeBank = (typeof raw.prizeBank === 'number' && Number.isFinite(raw.prizeBank))
-          ? Math.max(0, Math.round(raw.prizeBank)) : 0;
-        const day = (typeof raw.day === 'number' && raw.day >= 1) ? Math.floor(raw.day) : 1;
-        const slot = (raw.slot === '20:00') ? '20:00' : '10:00';
-        const roundNumber = (typeof raw.roundNumber === 'number' && raw.roundNumber >= 1) ? Math.floor(raw.roundNumber) : 1;
-
-        const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
-        const maxNumber = s.maxNumber === 999 ? 999 : 99;
-        const impPayoutMode = s.impPayoutMode === 'net' ? 'net' : 'bonuses';
-        const prizeBankTiming = s.prizeBankTiming === 'beforeLosses' ? 'beforeLosses' : 'afterLosses';
-        const waIncludeBank = typeof s.waIncludeBank === 'boolean' ? s.waIncludeBank : true;
-        const waIncludeScores = typeof s.waIncludeScores === 'boolean' ? s.waIncludeScores : false;
-        const templates = normalizeTemplates(s.templates);
-
-        const history = Array.isArray(raw.history) ? raw.history : [];
-        const auditLog = Array.isArray(raw.auditLog) ? raw.auditLog : [];
-        const rev = (typeof raw.rev === 'number' && raw.rev >= 0) ? Math.floor(raw.rev) : 0;
-        const updatedAt = (typeof raw.updatedAt === 'number' && raw.updatedAt > 0) ? raw.updatedAt : Date.now();
-
-        return {
-          players,
-          prizeBank,
-          day,
-          slot,
-          roundNumber,
-          settings: {
-            maxNumber,
-            impPayoutMode,
-            prizeBankTiming,
-            waIncludeBank,
-            waIncludeScores,
-            templates
-          },
-          history,
-          auditLog,
-          rev,
-          updatedAt
-        };
-      }
-
-      let state = createDefaultState();
-      let formInputs = {};
-      let currentActor = 'Player 1';
-      let sbConfig = {
-        enabled: true,
-        url: DEFAULT_SUPABASE_URL,
-        key: DEFAULT_SUPABASE_KEY,
-        roomId: DEFAULT_ROOM_ID
-      };
-      let lastSyncedRev = 0;
-      let lastSyncTimestamp = 0;
-      let isSyncing = false;
-      let lastPreviewCalc = null;
-
-      function safeGetStorage(key) {
-        try {
-          return localStorage.getItem(key);
-        } catch (e) {
-          return null;
-        }
-      }
-
-      function safeSetStorage(key, val) {
-        try {
-          localStorage.setItem(key, val);
-          return true;
-        } catch (e) {
-          return false;
-        }
-      }
-
-      function encodeStateToHash(obj) {
-        const json = JSON.stringify(obj);
-        const bytes = new TextEncoder().encode(json);
-        let bin = '';
-        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      }
-
-      function decodeStateFromHash(str) {
-        const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const json = new TextDecoder().decode(bytes);
-        return JSON.parse(json);
-      }
-
-      function loadInitialState() {
-        // 1. Check offline snapshot hash (#state=...)
-        try {
-          if (window.location.hash && window.location.hash.startsWith('#state=')) {
-            const encoded = window.location.hash.slice('#state='.length);
-            if (encoded) {
-              const decoded = decodeStateFromHash(encoded);
-              const norm = normalizeState(decoded);
-              safeSetStorage(STORAGE_KEY, JSON.stringify(norm));
-              return norm;
-            }
-          }
-        } catch (e) {
-          // Ignore malformed hash
-        }
-
-        // 2. Load from localStorage safely
-        try {
-          const raw = safeGetStorage(STORAGE_KEY);
-          if (raw) {
-            return normalizeState(JSON.parse(raw));
-          }
-        } catch (e) {
-          // Corrupted storage falls back cleanly
-        }
-        return createDefaultState();
-      }
-
-      function saveSupabaseConfig() {
-        safeSetStorage(SUPABASE_CFG_KEY, JSON.stringify(sbConfig));
-      }
-
-      function initSupabaseConfig() {
-        // Load saved config if any, falling back to hardcoded project defaults
-        try {
-          const raw = safeGetStorage(SUPABASE_CFG_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object') {
-              sbConfig.enabled = typeof parsed.enabled === 'boolean' ? parsed.enabled : true;
-              sbConfig.url = (typeof parsed.url === 'string' && parsed.url.trim()) ? parsed.url.trim().replace(/\/+$/, '') : DEFAULT_SUPABASE_URL;
-              sbConfig.key = (typeof parsed.key === 'string' && parsed.key.trim()) ? parsed.key.trim() : DEFAULT_SUPABASE_KEY;
-              sbConfig.roomId = (typeof parsed.roomId === 'string' && parsed.roomId.trim()) ? parsed.roomId.trim() : DEFAULT_ROOM_ID;
-            }
-          }
-        } catch (e) {
-          // Use defaults
-        }
-
-        // Allow URL param (?room=mygroup) to join a room immediately
-        let fromParam = false;
-        try {
-          const params = new URLSearchParams(window.location.search);
-          const roomParam = params.get('room');
-          if (roomParam && roomParam.trim()) {
-            sbConfig.roomId = roomParam.trim();
-            sbConfig.enabled = true;
-            saveSupabaseConfig();
-            fromParam = true;
-          }
-        } catch (e) {
-          // ignore
-        }
-        return fromParam;
-      }
-
-      function isCloudReady() {
-        return Boolean(sbConfig.enabled && sbConfig.url && sbConfig.key && sbConfig.roomId);
-      }
-
-      let useBearerWithPublishable = false;
-
-      function getSupabaseHeaders(extraHeaders, forceBearer) {
-        const headers = {
-          'apikey': sbConfig.key
-        };
-        if (sbConfig.key && (sbConfig.key.startsWith('eyJ') || forceBearer || useBearerWithPublishable)) {
-          headers['Authorization'] = 'Bearer ' + sbConfig.key;
-        }
-        if (extraHeaders) {
-          Object.assign(headers, extraHeaders);
-        }
-        return headers;
-      }
-
-      async function supabaseFetch(endpoint, method, extraHeaders, body) {
-        const makeOpts = (forceBearer) => {
-          const opts = {
-            method,
-            headers: getSupabaseHeaders(extraHeaders, forceBearer),
-            cache: 'no-store'
-          };
-          if (body !== undefined) opts.body = body;
-          return opts;
-        };
-
-        let resp = await fetch(endpoint, makeOpts(false));
-        if (resp.status === 401 && sbConfig.key && !sbConfig.key.startsWith('eyJ') && !useBearerWithPublishable) {
-          const retry = await fetch(endpoint, makeOpts(true));
-          if (retry.ok) {
-            useBearerWithPublishable = true;
-            return retry;
-          }
-          // Return whichever response had a more specific body
-          const retryText = await retry.clone().text().catch(() => '');
-          if (retryText) return retry;
-        }
-        return resp;
-      }
-
-      function addAudit(action, details) {
-        state.auditLog.unshift({
-          ts: new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
-          actor: currentActor || 'Spectator / Admin',
-          action: action,
-          details: details
-        });
-      }
-
-      function getStateByteSize(obj) {
-        try {
-          return new TextEncoder().encode(JSON.stringify(obj || state)).length;
-        } catch (e) {
-          return JSON.stringify(obj || state).length;
-        }
-      }
-
-      function updatePayloadSizeIndicator() {
-        const pill = document.getElementById('payloadSizePill');
-        if (!pill) return;
-        const kb = (getStateByteSize(state) / 1024).toFixed(1);
-        pill.textContent = `${kb} KB`;
-      }
-
-      function showGlobalError(msg) {
-        const box = document.getElementById('globalErrorBox');
-        if (!box) return;
-        if (!msg) {
-          box.classList.add('hidden');
-          box.textContent = '';
-        } else {
-          box.textContent = msg;
-          box.classList.remove('hidden');
-        }
-      }
-
-      function showRoundError(msg) {
-        const box = document.getElementById('roundErrorBox');
-        if (!box) return;
-        if (!msg) {
-          box.classList.add('hidden');
-          box.textContent = '';
-        } else {
-          box.textContent = msg;
-          box.classList.remove('hidden');
-        }
-      }
-
-      function showSyncNotice(msg) {
-        const box = document.getElementById('syncNoticeBox');
-        if (!box) return;
-        if (!msg) {
-          box.classList.add('hidden');
-          box.textContent = '';
-        } else {
-          box.textContent = msg;
-          box.classList.remove('hidden');
-        }
-      }
-
-      function updateSyncStatus(pillText, detailText, mode) {
-        const pill = document.getElementById('syncStatusPill');
-        const lastEl = document.getElementById('syncLastTime');
-        const copyBtn = document.getElementById('btnCopySyncLink');
-        if (pill) {
-          pill.textContent = pillText;
-          pill.className = 'pill' + (mode ? ' ' + mode : '');
-        }
-        if (lastEl && detailText !== undefined) lastEl.textContent = detailText;
-        if (copyBtn) copyBtn.disabled = !isCloudReady();
-      }
-
-      function saveState(skipCloudPush) {
-        state.rev = (state.rev || 0) + 1;
-        state.updatedAt = Date.now();
-        safeSetStorage(STORAGE_KEY, JSON.stringify(state));
-        updatePayloadSizeIndicator();
-        if (isCloudReady() && !skipCloudPush) {
-          pushToSupabase(false);
-        }
-      }
-
-      // =========================================================================
-      // SUPABASE REST API SYNC (NO EXTERNAL SDK REQUIRED, NO 32 KB CAP)
-      // =========================================================================
-      function formatSupabaseError(status, bodyText) {
-        const raw = String(bodyText || '').trim();
-        let detail = raw.slice(0, 220);
-        try {
-          const parsed = JSON.parse(raw);
-          const parts = [parsed.code, parsed.message, parsed.hint].filter(Boolean);
-          if (parts.length > 0) detail = parts.join(' — ');
-        } catch (e) {
-          // keep raw text
-        }
-
-        if (status === 404 || raw.includes('PGRST205') || raw.includes('does not exist')) {
-          return `Table "game_rooms" not found (HTTP ${status}: ${detail || 'not found'}). Run the SQL setup in Supabase SQL Editor.`;
-        }
-        if (status === 401) {
-          return `Authentication error (HTTP 401: ${detail || 'Unauthorized'}). Check your Supabase Project URL and Publishable/Anon Key.`;
-        }
-        if (status === 403 || raw.includes('42501') || raw.includes('row-level security')) {
-          return `Permission denied (HTTP ${status}: ${detail || 'Forbidden'}). Run the GRANT + RLS SQL fix in Supabase SQL Editor.`;
-        }
-        return `HTTP ${status}${detail ? ': ' + detail : ''}`;
-      }
-
-      async function fetchRemoteRow() {
-        const endpoint = `${sbConfig.url}/rest/v1/${SUPABASE_TABLE}?room_id=eq.${encodeURIComponent(sbConfig.roomId)}&select=room_id,state,rev,updated_at`;
-        const resp = await supabaseFetch(endpoint, 'GET');
-        if (!resp.ok) {
-          const errText = await resp.text().catch(() => '');
-          throw new Error(formatSupabaseError(resp.status, errText));
-        }
-        const rows = await resp.json();
-        return (Array.isArray(rows) && rows.length > 0) ? rows[0] : null;
-      }
-
-      async function upsertRemoteRow() {
-        const endpoint = `${sbConfig.url}/rest/v1/${SUPABASE_TABLE}?on_conflict=room_id`;
-        const payload = {
-          room_id: sbConfig.roomId,
-          state: state,
-          rev: state.rev || 0,
-          updated_at: state.updatedAt || Date.now()
-        };
-        const resp = await supabaseFetch(
-          endpoint,
-          'POST',
-          {
-            'Content-Type': 'application/json',
-            'Prefer': 'resolution=merge-duplicates,return=representation'
-          },
-          JSON.stringify(payload)
-        );
-        if (!resp.ok) {
-          const errText = await resp.text().catch(() => '');
-          throw new Error(formatSupabaseError(resp.status, errText));
-        }
-        return await resp.json();
-      }
-
-      async function pullFromSupabase(silent) {
-        if (!isCloudReady() || isSyncing) return;
-        const fb = document.getElementById('syncFeedback');
-        isSyncing = true;
-        if (!silent) updateSyncStatus('Syncing...', 'Pulling...', '');
-        try {
-          const row = await fetchRemoteRow();
-          if (!row) {
-            // Room does not exist yet in Supabase -> initialize it with current local state
-            await upsertRemoteRow();
-            lastSyncedRev = state.rev || 0;
-            lastSyncTimestamp = Date.now();
-            const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            updateSyncStatus('Synced', `Room "${sbConfig.roomId}" · ${t}`, 'synced');
-            if (!silent && fb) fb.textContent = `Initialized new room "${sbConfig.roomId}" in Supabase at ${t}.`;
-            showSyncNotice('');
-            return;
-          }
-
-          if (row.state && Array.isArray(row.state.players) && row.state.players.length === 4) {
-            const norm = normalizeState(row.state);
-            const remoteRev = Math.max(norm.rev || 0, typeof row.rev === 'number' ? row.rev : 0);
-            norm.rev = remoteRev;
-
-            if (remoteRev > (state.rev || 0) || (remoteRev === (state.rev || 0) && norm.updatedAt > state.updatedAt)) {
-              state = norm;
-              safeSetStorage(STORAGE_KEY, JSON.stringify(state));
-              ensureFormInputs();
-              renderAll();
-            }
-            lastSyncedRev = Math.max(lastSyncedRev, remoteRev);
-          }
-
-          lastSyncTimestamp = Date.now();
-          const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          updateSyncStatus('Synced', `Room "${sbConfig.roomId}" · ${t}`, 'synced');
-          if (!silent && fb) fb.textContent = `Synced room "${sbConfig.roomId}" at ${t}.`;
-          showSyncNotice('');
-        } catch (e) {
-          updateSyncStatus('Sync Error', 'Check setup', 'error');
-          if (fb) fb.textContent = e.message;
-          if (!silent) showSyncNotice(e.message);
-        } finally {
-          isSyncing = false;
-        }
-      }
-
-      async function pushToSupabase(forcePush) {
-        if (!isCloudReady() || isSyncing) return;
-        const fb = document.getElementById('syncFeedback');
-        isSyncing = true;
-        updateSyncStatus('Syncing...', 'Saving...', '');
-        try {
-          if (!forcePush) {
-            const remoteRow = await fetchRemoteRow();
-            if (remoteRow && typeof remoteRow.rev === 'number' && remoteRow.rev > lastSyncedRev) {
-              const norm = normalizeState(remoteRow.state);
-              norm.rev = remoteRow.rev;
-              state = norm;
-              lastSyncedRev = remoteRow.rev;
-              lastSyncTimestamp = Date.now();
-              safeSetStorage(STORAGE_KEY, JSON.stringify(state));
-              ensureFormInputs();
-              renderAll();
-              const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-              updateSyncStatus('Synced', `Conflict resolved · ${t}`, 'synced');
-              showSyncNotice('Another player saved a newer update first. Pulled their latest version instead of overwriting. Review and re-apply if needed.');
-              return;
-            }
-          }
-
-          await upsertRemoteRow();
-          lastSyncedRev = state.rev || 0;
-          lastSyncTimestamp = Date.now();
-          const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          updateSyncStatus('Synced', `Room "${sbConfig.roomId}" · ${t}`, 'synced');
-          if (fb) fb.textContent = `Saved to Supabase (${sbConfig.roomId}) at ${t}.`;
-          showSyncNotice('');
-        } catch (e) {
-          updateSyncStatus('Sync Error', 'Save failed', 'error');
-          if (fb) fb.textContent = e.message;
-          showSyncNotice('Cloud save failed (your changes are still saved locally): ' + e.message);
-        } finally {
-          isSyncing = false;
-        }
-      }
-
-      document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible' && isCloudReady()) {
-          if (Date.now() - lastSyncTimestamp > 15000) {
-            pullFromSupabase(true);
-          }
-        }
-      });
-
-      // =========================================================================
-      // EXACT SCORING ENGINE (RETROACTIVE IMP, PRIZE BANK, MAGNET)
-      // =========================================================================
-      function calculateRound() {
-        const maxNum = state.settings.maxNumber;
-        const entries = state.players.map(p => {
-          const inp = formInputs[p.id] || { absent: false, number: '', remainder: null, emoji: null };
-          return {
-            id: p.id,
-            name: p.name,
-            oldScore: p.score,
-            isImp: false,
-            absent: Boolean(inp.absent),
-            numberRaw: inp.number,
-            number: inp.absent ? null : Number(inp.number),
-            remainder: inp.absent ? null : inp.remainder,
-            emoji: inp.absent ? null : inp.emoji,
-            dist: null
-          };
-        });
-
-        // Validate active players
-        for (const e of entries) {
-          if (e.absent) continue;
-          if (e.numberRaw === '' || e.numberRaw === null || !Number.isInteger(e.number) || e.number < 0 || e.number > maxNum) {
-            return { error: `${e.name}: Enter an integer between 0 and ${maxNum} (or mark Absent).` };
-          }
-          if (e.remainder !== 0 && e.remainder !== 1 && e.remainder !== 2) {
-            return { error: `${e.name}: Select a Remainder Guess (0, 1, or 2).` };
-          }
-          if (!e.emoji || !EMOJI_MAP[e.emoji]) {
-            return { error: `${e.name}: Select an Emoji.` };
-          }
-        }
-
-        const active = entries.filter(e => !e.absent);
-        const N = active.length;
-        const S = active.reduce((acc, e) => acc + e.number, 0);
-        const rem = N > 0 ? (S % 3) : 0;
-        const A = N > 0 ? Math.ceil(S / N) : 0;
-
-        // Distances to Average A across ALL active players
-        let minDist = Infinity;
-        active.forEach(e => {
-          e.dist = Math.abs(e.number - A);
-          if (e.dist < minDist) minDist = e.dist;
-        });
-
-        // Retroactive Imp selection: largest unique distance from A.
-        // If 2+ players tie for Imp (farthest), they lose -1,000 and Imp moves to next farthest unique distance.
-        // If everyone is tied with someone else, there is no Imp this round.
-        let impEntry = null;
-        const impTieIds = new Set();
-        const impTieNames = [];
-        if (N > 0) {
-          const distBuckets = new Map();
-          active.forEach(e => {
-            if (!distBuckets.has(e.dist)) distBuckets.set(e.dist, []);
-            distBuckets.get(e.dist).push(e);
-          });
-          const sortedDists = Array.from(distBuckets.keys()).sort((a, b) => b - a);
-          for (const d of sortedDists) {
-            const bucket = distBuckets.get(d);
-            if (bucket.length === 1) {
-              impEntry = bucket[0];
-              impEntry.isImp = true;
-              break;
-            } else {
-              bucket.forEach(e => {
-                impTieIds.add(e.id);
-                impTieNames.push(e.name);
-              });
-            }
-          }
-        }
-
-        const closestActive = active.filter(e => e.dist === minDist);
-
-        // Bank of 4 emoji counts across ALL active players (including Imp)
-        const bankCounts = {};
-        active.forEach(e => {
-          if (EMOJI_MAP[e.emoji].group === 'bank') {
-            bankCounts[e.emoji] = (bankCounts[e.emoji] || 0) + 1;
-          }
-        });
-
-        // Magnet analysis across ALL active players (including Imp, who resolves normally then resets)
-        const magnetActive = active.filter(e => EMOJI_MAP[e.emoji].group === 'magnet');
-        const magnetCount = magnetActive.length;
-        const soloMagnet = (magnetCount === 1) ? magnetActive[0] : null;
-        const bankSoloWinners = active.filter(
-          e => EMOJI_MAP[e.emoji].group === 'bank' && bankCounts[e.emoji] === 1
-        );
-        const magnetStealTriggered = Boolean(soloMagnet && bankSoloWinners.length > 0);
-
-        // RPS analysis across ALL active players (including Imp)
-        const rpsActive = active.filter(e => EMOJI_MAP[e.emoji].group === 'rps');
-        const rpsSymbols = [...new Set(rpsActive.map(e => e.emoji))];
-        let rpsWinningSymbol = null;
-        if (rpsSymbols.length === 2) {
-          const hasRock = rpsSymbols.includes('rock');
-          const hasPaper = rpsSymbols.includes('paper');
-          const hasScissors = rpsSymbols.includes('scissors');
-          if (hasRock && hasScissors) rpsWinningSymbol = 'rock';
-          else if (hasScissors && hasPaper) rpsWinningSymbol = 'scissors';
-          else if (hasPaper && hasRock) rpsWinningSymbol = 'paper';
-        }
-
-        const rpsWinners = rpsWinningSymbol ? rpsActive.filter(e => e.emoji === rpsWinningSymbol) : [];
-        const rpsLosers = rpsWinningSymbol ? rpsActive.filter(e => e.emoji !== rpsWinningSymbol) : [];
-        const totalWinnersPre = rpsWinners.reduce((sum, e) => sum + e.oldScore, 0);
-        const totalLosersPre = rpsLosers.reduce((sum, e) => sum + e.oldScore, 0);
-
-        // Pass 1: ALL active players (including Imp!) calculate penalties, halving, bank contributions, and direct bonuses normally
-        const records = entries.map(e => {
-          const notes = [];
-          if (e.absent) {
-            const postPenaltyScore = Math.max(0, e.oldScore - 10);
-            const bankContrib = e.oldScore - postPenaltyScore;
-            notes.push('Absent (-10)');
-            return {
-              ...e,
-              bonuses: 0,
-              bankPenalties: 10,
-              rpsLoss: 0,
-              penalties: 10,
-              halved: false,
-              postPenaltyScore,
-              bankContrib,
-              newScore: postPenaltyScore,
-              delta: postPenaltyScore - e.oldScore,
-              notes
-            };
-          }
-
-          let bonuses = 0;
-          let bankPenalties = 0;
-          let rpsLoss = 0;
-          let halved = false;
-
-          // 1. Remainder (+S)
-          if (e.remainder === rem) {
-            bonuses += S;
-            notes.push(`Rem +${S}`);
-          }
-
-          // 2. Average (+A or -1000 tie)
-          if (closestActive.length === 1 && closestActive[0].id === e.id) {
-            bonuses += A;
-            notes.push(`Avg +${A}`);
-          } else if (closestActive.length >= 2 && closestActive.some(x => x.id === e.id)) {
-            bankPenalties += 1000;
-            notes.push('Avg Tie -1000');
-          }
-
-          // 3. Imp Tie Penalty (-1000 for players tied at farthest distances while selecting Imp)
-          if (impTieIds.has(e.id)) {
-            bankPenalties += 1000;
-            notes.push('Imp Tie -1000');
-          }
-
-          // 4. Imp Proximity Penalty (non-Imp players within 2 of Imp -> -500)
-          if (impEntry && !e.isImp && Math.abs(impEntry.number - e.number) <= 2) {
-            bankPenalties += 500;
-            notes.push('Imp Prox -500');
-          }
-
-          // 5. Emoji scoring
-          const em = EMOJI_MAP[e.emoji];
-          if (em.group === 'bank') {
-            if (bankCounts[e.emoji] === 1) {
-              if (magnetStealTriggered) {
-                bonuses += 150;
-                notes.push(`Solo ${em.label} +150 (Magnet -350)`);
-              } else {
-                bonuses += 500;
-                notes.push(`Solo ${em.label} +500`);
-              }
-            } else {
-              halved = true;
-              notes.push(`${em.label} Collision (/2)`);
-            }
-          } else if (em.group === 'rps') {
-            if (rpsSymbols.length === 3) {
-              bankPenalties += 500;
-              notes.push('RPS Triangle -500');
-            } else if (rpsSymbols.length === 1) {
-              bonuses += 500;
-              notes.push('RPS Solo/Tie +500');
-            } else if (rpsSymbols.length === 2) {
-              if (e.emoji === rpsWinningSymbol) {
-                bonuses += totalLosersPre;
-                notes.push(`RPS Win +${totalLosersPre}`);
-              } else {
-                rpsLoss += totalWinnersPre;
-                notes.push(`RPS Loss -${totalWinnersPre}`);
-              }
-            }
-          } else if (em.group === 'magnet') {
-            if (magnetCount >= 2) {
-              bankPenalties += 1000;
-              notes.push('Magnet Collision -1000');
-            } else if (bankSoloWinners.length > 0) {
-              const stolen = 350 * bankSoloWinners.length;
-              bonuses += stolen;
-              notes.push(`Magnet Steal +${stolen}`);
-            } else {
-              bankPenalties += 500;
-              notes.push('Magnet Miss -500');
-            }
-          }
-
-          // 6. Apply penalties & halving with 0 floor (most favorable order: penalties -> /2 -> bonuses)
-          const totalPenalties = bankPenalties + rpsLoss;
-          let postPenaltyScore;
-          let bankContrib;
-
-          if (!halved) {
-            postPenaltyScore = Math.max(0, e.oldScore - totalPenalties);
-            const totalActualLost = e.oldScore - postPenaltyScore;
-            bankContrib = Math.max(0, totalActualLost - rpsLoss);
-          } else {
-            postPenaltyScore = Math.ceil(Math.max(0, e.oldScore - bankPenalties) / 2);
-            bankContrib = e.oldScore - postPenaltyScore;
-          }
-
-          return {
-            ...e,
-            bonuses,
-            bankPenalties,
-            rpsLoss,
-            penalties: totalPenalties,
-            halved,
-            postPenaltyScore,
-            bankContrib,
-            newScore: postPenaltyScore + bonuses,
-            delta: (postPenaltyScore + bonuses) - e.oldScore,
-            notes
-          };
-        });
-
-        // Pass 2: Prize Bank Accumulation & Exact / Near Average Payouts (ALL active players, including Imp!)
-        // Under "Get most possible" (afterLosses), round losses enter the bank first before payouts are claimed.
-        const prizeBankBefore = state.prizeBank;
-        const roundBankAdded = records.reduce((sum, r) => sum + (r.bankContrib || 0), 0);
-        const timing = state.settings.prizeBankTiming;
-        const availablePot = timing === 'beforeLosses' ? prizeBankBefore : (prizeBankBefore + roundBankAdded);
-
-        const activeRecords = records.filter(r => !r.absent);
-        const activeNonImpRecords = activeRecords.filter(r => !r.isImp);
-        const exactHitters = activeRecords.filter(r => r.dist === 0);
-        const nearHitters = activeRecords.filter(r => r.dist === 1);
-
-        let prizeBankPaid = 0;
-        let bankPayoutType = null;
-        let bankPayoutWinners = [];
-        let bankPayoutIncludesImp = false;
-        if (exactHitters.length > 0) {
-          bankPayoutType = 'exact';
-          bankPayoutWinners = exactHitters.map(r => r.name);
-          bankPayoutIncludesImp = exactHitters.some(r => r.isImp);
-          if (availablePot > 0) {
-            const share = Math.ceil(availablePot / exactHitters.length);
-            prizeBankPaid = availablePot;
-            exactHitters.forEach(r => {
-              r.bonuses += share;
-              r.notes.push(exactHitters.length > 1 ? `Exact Avg Bank +${share} (split)` : `Exact Avg Bank +${share}`);
-            });
-          } else {
-            exactHitters.forEach(r => r.notes.push('Exact Avg (Bank 0)'));
-          }
-        } else if (nearHitters.length > 0) {
-          bankPayoutType = 'near';
-          bankPayoutWinners = nearHitters.map(r => r.name);
-          bankPayoutIncludesImp = nearHitters.some(r => r.isImp);
-          if (availablePot > 0) {
-            const halfPot = Math.ceil(availablePot / 2);
-            const share = Math.ceil(halfPot / nearHitters.length);
-            prizeBankPaid = halfPot;
-            nearHitters.forEach(r => {
-              r.bonuses += share;
-              r.notes.push(nearHitters.length > 1 ? `Near Avg Bank +${share} (split)` : `Near Avg Bank +${share}`);
-            });
-          } else {
-            nearHitters.forEach(r => r.notes.push('Near Avg (Bank 0)'));
-          }
-        }
-
-        const prizeBankAfter = timing === 'beforeLosses'
-          ? (availablePot - prizeBankPaid) + roundBankAdded
-          : (availablePot - prizeBankPaid);
-
-        // Finalize non-Imp scores after Prize Bank payouts
-        activeNonImpRecords.forEach(r => {
-          r.newScore = r.postPenaltyScore + r.bonuses;
-          r.delta = r.newScore - r.oldScore;
-          if (r.notes.length === 0) r.notes.push('No change');
-        });
-
-        // Pass 3: End-of-turn Imp Reset & Passive Payout
-        // Imp's own round changes reset to oldScore (while effects on other players & Prize Bank stay),
-        // then Imp receives the rounded-up average of the other active players' gained points.
-        const K = activeNonImpRecords.length;
-        const impRec = records.find(r => r.isImp);
-        let impMathText = N === 0
-          ? 'No active players — no Imp.'
-          : 'No Imp this round (all active players tied in distance from A).';
-
-        if (impRec) {
-          const preResetNotes = impRec.notes.slice();
-          impRec.preResetNotes = preResetNotes;
-          impRec.notes = [];
-          if (preResetNotes.length > 0) {
-            impRec.notes.push(`Pre-reset: ${preResetNotes.join(', ')} → reset`);
-          }
-
-          if (K === 0) {
-            impRec.bonuses = 0;
-            impRec.newScore = impRec.oldScore;
-            impRec.delta = 0;
-            impRec.notes.push('Imp Payout +0 (no active non-Imp)');
-            impMathText = `Imp: ${impRec.name} (num ${impRec.number}, dist ${impRec.dist}) | K = 0 active non-Imp -> +0.`;
-          } else {
-            const mode = state.settings.impPayoutMode;
-            const vals = activeNonImpRecords.map(r => {
-              if (mode === 'net') return Math.max(0, r.newScore - r.oldScore);
-              return Math.max(0, r.bonuses);
-            });
-            const sumVals = vals.reduce((a, b) => a + b, 0);
-            const payout = Math.ceil(sumVals / K);
-            impRec.bonuses = payout;
-            impRec.newScore = impRec.oldScore + payout;
-            impRec.delta = payout;
-            impRec.notes.push(`Imp Payout +${payout}`);
-            const modeLabel = mode === 'net' ? 'net positive gains' : 'positive bonuses';
-            impMathText = `Imp: ${impRec.name} (num ${impRec.number}, dist ${impRec.dist}) = ceil((${vals.join(' + ')}) / ${K}) = ceil(${sumVals} / ${K}) = +${payout} (${modeLabel})`;
-          }
-        }
-
-        return {
-          error: null,
-          day: state.day,
-          slot: state.slot,
-          roundNumber: state.roundNumber,
-          N,
-          S,
-          rem,
-          A,
-          K,
-          impName: impRec ? impRec.name : null,
-          impTieNames,
-          impMathText,
-          prizeBankBefore,
-          roundBankAdded,
-          prizeBankPaid,
-          prizeBankAfter,
-          bankPayoutType,
-          bankPayoutWinners,
-          bankPayoutIncludesImp,
-          records
-        };
-      }
-
-      // =========================================================================
-      // HEBREW WHATSAPP MESSAGE BUILDER
-      // =========================================================================
-      function formatHebrewList(names) {
-        if (!names || names.length === 0) return 'אף אחד';
-        if (names.length === 1) return names[0];
-        if (names.length === 2) return `${names[0]} ו${names[1]}`;
-        return `${names.slice(0, -1).join(', ')} ו${names[names.length - 1]}`;
-      }
-
-      function fillTemplate(tpl, vars) {
-        return String(tpl || '').replace(/\{(\w+)\}/g, function (_, key) {
-          return vars[key] !== undefined ? String(vars[key]) : `{${key}}`;
-        });
-      }
-
-      function buildHebrewWhatsAppMessage(calc) {
-        const t = normalizeTemplates(state.settings.templates);
-        const records = Array.isArray(calc.records) ? calc.records : [];
-        const active = records.filter(r => !r.absent);
-        const absent = records.filter(r => r.absent);
-        const activeNonImp = active.filter(r => !r.isImp);
-        const impRec = active.find(r => r.isImp) || null;
-
-        // Determine Imp tie players (use stored list or recompute for older history)
-        let impTieNames = Array.isArray(calc.impTieNames) ? calc.impTieNames : [];
-        if (!Array.isArray(calc.impTieNames) && active.length > 0) {
-          const buckets = new Map();
-          active.forEach(r => {
-            const d = typeof r.dist === 'number' ? r.dist : Math.abs(r.number - calc.A);
-            if (!buckets.has(d)) buckets.set(d, []);
-            buckets.get(d).push(r);
-          });
-          const sortedD = Array.from(buckets.keys()).sort((a, b) => b - a);
-          for (const d of sortedD) {
-            const b = buckets.get(d);
-            if (b.length === 1) break;
-            b.forEach(r => impTieNames.push(r.name));
-          }
-        }
-
-        const lines = [];
-        lines.push('*תוצאות:*');
-        lines.push('');
-
-        // Imposter section
-        if (impRec) {
-          lines.push(`אימפוסטר 🗡️: ${impRec.name}`);
-          if (impTieNames.length > 0) {
-            lines.push(fillTemplate(t.impTie, {
-              names: formatHebrewList(impTieNames)
-            }));
-          }
-          const proxVictims = activeNonImp
-            .filter(r => Math.abs(impRec.number - r.number) <= 2)
-            .map(r => r.name);
-          if (proxVictims.length > 0) {
-            lines.push(fillTemplate(t.impProx, {
-              names: formatHebrewList(proxVictims),
-              imp: impRec.name
-            }));
-          }
-        } else {
-          lines.push('אימפוסטר 🗡️: אין!');
-          if (impTieNames.length > 0) {
-            lines.push(fillTemplate(t.impTie, {
-              names: formatHebrewList(impTieNames)
-            }));
-          }
-        }
-        lines.push('');
-
-        // Sum & Remainder section
-        lines.push(`- סכום 🧮: ${calc.S}`);
-        lines.push(`- שארית 🥮: ${calc.rem}`);
-        const remWinners = active
-          .filter(r => r.remainder === calc.rem)
-          .map(r => (r.isImp ? `${r.name} (אימפוסטר - מתאפס)` : r.name));
-        if (remWinners.length > 0) {
-          lines.push(`לכן צדקו: ${formatHebrewList(remWinners)}!`);
-        } else {
-          lines.push('לכן צדקו: אף אחד!');
-        }
-        lines.push('');
-
-        // Average section
-        lines.push(`- ממוצע 📊: ${calc.A}`);
-        if (active.length === 0) {
-          lines.push('לכן הכי קרוב: אף אחד!');
-        } else {
-          const dists = active.map(r => (typeof r.dist === 'number' ? r.dist : Math.abs(r.number - calc.A)));
-          const minDist = Math.min(...dists);
-          const closestActive = active.filter(r => (typeof r.dist === 'number' ? r.dist : Math.abs(r.number - calc.A)) === minDist);
-
-          if (closestActive.length === 1 && !closestActive[0].isImp) {
-            lines.push(`לכן הכי קרוב: ${closestActive[0].name}!`);
-          } else if (closestActive.length >= 2) {
-            lines.push(`תיקו על הכי קרוב (1,000-): ${formatHebrewList(closestActive.map(r => r.name))}!`);
-          } else if (closestActive.length === 1 && closestActive[0].isImp) {
-            lines.push(`לכן הכי קרוב: ${closestActive[0].name}! (אימפוסטר — מתאפס)`);
-          }
-        }
-
-        // Prize Bank payout / status
-        const impWonBank = Boolean(calc.bankPayoutIncludesImp || (impRec && Array.isArray(calc.bankPayoutWinners) && calc.bankPayoutWinners.includes(impRec.name)));
-        if (calc.bankPayoutType === 'exact' && calc.prizeBankPaid > 0) {
-          const resetSuffix = impWonBank ? ' — אימפוסטר מתאפס והקופה התרוקנה' : '';
-          lines.push(`בול בממוצע! ${formatHebrewList(calc.bankPayoutWinners)} לקח את כל הקופה (+${calc.prizeBankPaid}${resetSuffix})! 🏦`);
-        } else if (calc.bankPayoutType === 'near' && calc.prizeBankPaid > 0) {
-          const resetSuffix = impWonBank ? ' — אימפוסטר מתאפס' : '';
-          lines.push(`מרחק 1 מהממוצע! ${formatHebrewList(calc.bankPayoutWinners)} לקח חצי מהקופה (+${calc.prizeBankPaid}${resetSuffix})! 🏦`);
-        }
-        if (state.settings.waIncludeBank && typeof calc.prizeBankAfter === 'number') {
-          lines.push(`- קופה 🏦: ${calc.prizeBankAfter}`);
-        }
-        lines.push('');
-
-        // Emoji Collisions & Battles
-        lines.push('- התנגשויות באימוג\'ים 😈:');
-        const eventLines = [];
-
-        // 1. Bank of 4 collisions (2+ active players on same bank emoji)
-        const bankGroups = {};
-        active.forEach(r => {
-          const em = EMOJI_MAP[r.emoji];
-          if (em && em.group === 'bank') {
-            if (!bankGroups[r.emoji]) bankGroups[r.emoji] = [];
-            bankGroups[r.emoji].push(r);
-          }
-        });
-        ['clouds', 'hat', 'skull', 'fire'].forEach(id => {
-          const group = bankGroups[id] || [];
-          if (group.length >= 2) {
-            const em = EMOJI_MAP[id];
-            eventLines.push(fillTemplate(t[id], {
-              names: formatHebrewList(group.map(r => r.name)),
-              emoji: em.unicode
-            }));
-          }
-        });
-
-        // 2. RPS battles & triangle
-        const rpsActive = active.filter(r => EMOJI_MAP[r.emoji] && EMOJI_MAP[r.emoji].group === 'rps');
-        const rpsSymbols = [...new Set(rpsActive.map(r => r.emoji))];
-        if (rpsSymbols.length === 3) {
-          eventLines.push(fillTemplate(t.rpsTriangle, {
-            names: formatHebrewList(rpsActive.map(r => r.name))
-          }));
-        } else if (rpsSymbols.length === 2) {
-          const hasRock = rpsSymbols.includes('rock');
-          const hasPaper = rpsSymbols.includes('paper');
-          const hasScissors = rpsSymbols.includes('scissors');
-          let winSym = null;
-          let tplKey = null;
-          if (hasRock && hasScissors) { winSym = 'rock'; tplKey = 'rpsRockScissors'; }
-          else if (hasScissors && hasPaper) { winSym = 'scissors'; tplKey = 'rpsScissorsPaper'; }
-          else if (hasPaper && hasRock) { winSym = 'paper'; tplKey = 'rpsPaperRock'; }
-
-          if (winSym && tplKey) {
-            const winners = rpsActive.filter(r => r.emoji === winSym).map(r => r.name);
-            const losers = rpsActive.filter(r => r.emoji !== winSym).map(r => r.name);
-            eventLines.push(fillTemplate(t[tplKey], {
-              winners: formatHebrewList(winners),
-              losers: formatHebrewList(losers)
-            }));
-          }
-        }
-
-        // 3. Magnet events (including Imp on Magnet — steals 350, then Imp resets)
-        const magnetActive = active.filter(r => EMOJI_MAP[r.emoji] && EMOJI_MAP[r.emoji].group === 'magnet');
-        if (magnetActive.length >= 2) {
-          eventLines.push(fillTemplate(t.magnetCollision, {
-            names: formatHebrewList(magnetActive.map(r => r.name))
-          }));
-        } else if (magnetActive.length === 1) {
-          const holder = magnetActive[0];
-          const bankSoloAll = active.filter(
-            r => EMOJI_MAP[r.emoji] && EMOJI_MAP[r.emoji].group === 'bank' && (bankGroups[r.emoji] || []).length === 1
-          );
-          if (bankSoloAll.length > 0) {
-            let line = fillTemplate(t.magnetSteal, {
-              winner: holder.name,
-              targets: formatHebrewList(bankSoloAll.map(r => r.name)),
-              amount: 350 * bankSoloAll.length
-            });
-            if (holder.isImp) line += ' (אימפוסטר — מתאפס)';
-            eventLines.push(line);
-          } else {
-            let line = fillTemplate(t.magnetMiss, {
-              names: holder.name
-            });
-            if (holder.isImp) line += ' (אימפוסטר — מתאפס)';
-            eventLines.push(line);
-          }
-        }
-
-        if (eventLines.length > 0) {
-          eventLines.forEach(line => lines.push(line));
-        } else {
-          lines.push('אין!');
-        }
-        lines.push('');
-
-        // Absent players
-        lines.push('נעדרים 🪦:');
-        if (absent.length === 0) {
-          lines.push('אין!');
-        } else {
-          lines.push(`${formatHebrewList(absent.map(r => r.name))} (10-)`);
-        }
-
-        // Optional updated standings
-        if (state.settings.waIncludeScores) {
-          lines.push('');
-          lines.push('*ניקוד מעודכן 🏆:*');
-          const sorted = [...records].sort((a, b) => b.newScore - a.newScore);
-          sorted.forEach(r => {
-            const dStr = r.delta > 0 ? `+${r.delta}` : `${r.delta}`;
-            lines.push(`• ${r.name}: *${r.newScore}* (${dStr})`);
-          });
-        }
-
-        return lines.join('\n');
-      }
-
-      // =========================================================================
-      // RENDERING
-      // =========================================================================
-      function esc(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
-      }
-
-      function fmtDelta(d) {
-        if (d > 0) return `<span class="delta-pos">+${d}</span>`;
-        if (d < 0) return `<span class="delta-neg">${d}</span>`;
-        return `<span class="delta-zero">0</span>`;
-      }
-
-      function ensureFormInputs() {
-        state.players.forEach(p => {
-          if (!formInputs[p.id]) {
-            formInputs[p.id] = { absent: false, number: '', remainder: null, emoji: null };
-          }
-        });
-      }
-
-      function resetFormInputs() {
-        formInputs = {};
-        ensureFormInputs();
-      }
-
-      function renderActorSelect() {
-        const sel = document.getElementById('selectActor');
-        const options = state.players.map(p => p.name).concat(['Spectator / Admin']);
-        if (!options.includes(currentActor)) {
-          currentActor = options[0];
-          safeSetStorage(ACTOR_KEY, currentActor);
-        }
-        sel.innerHTML = options.map(name =>
-          `<option value="${esc(name)}"${name === currentActor ? ' selected' : ''}>${esc(name)}</option>`
-        ).join('');
-      }
-
-      function renderStandings() {
-        document.getElementById('prizeBankPill').textContent = `Prize Bank: ${state.prizeBank} pts`;
-        document.getElementById('roundBanner').textContent =
-          `Day ${state.day} — ${state.slot} (Round ${state.roundNumber}) | Imp: Determined Retroactively`;
-
-        const lastResult = state.history.length > 0 ? state.history[0] : null;
-        const tbody = document.getElementById('standingsBody');
-        tbody.innerHTML = state.players.map(p => {
-          let lastCell = '<span class="delta-zero">—</span>';
-          let lastImpTag = '';
-          if (lastResult && Array.isArray(lastResult.records)) {
-            const rec = lastResult.records.find(r => r.id === p.id);
-            if (rec) {
-              lastCell = fmtDelta(rec.delta);
-              if (rec.isImp) lastImpTag = '<span class="imp-badge">LAST IMP</span>';
-            }
-          }
-          return `<tr>
-            <td><strong>${esc(p.name)}</strong>${lastImpTag}</td>
-            <td class="num">${lastCell}</td>
-            <td class="num"><strong>${p.score}</strong></td>
-          </tr>`;
-        }).join('');
-      }
-
-      function renderQuickEdit() {
-        const list = document.getElementById('quickEditList');
-        list.innerHTML = state.players.map((p, idx) => `
-          <div class="row-inline" style="gap: 6px;">
-            <input type="text" data-edit-name="${idx}" value="${esc(p.name)}" placeholder="Player name" style="flex: 2;">
-            <input type="number" inputmode="numeric" data-edit-score="${idx}" value="${p.score}" min="0" style="flex: 1; min-width: 90px;">
-          </div>
-        `).join('');
-
-        document.getElementById('inputPrizeBankOverride').value = state.prizeBank;
-      }
-
-      function renderPlayerInputs() {
-        document.getElementById('inputDay').value = state.day;
-        document.getElementById('selectSlot').value = state.slot;
-
-        const container = document.getElementById('playerInputsContainer');
-        const maxNum = state.settings.maxNumber;
-        const bankEmojis = EMOJIS.filter(e => e.group === 'bank');
-        const rpsEmojis = EMOJIS.filter(e => e.group === 'rps');
-        const magnetEmoji = EMOJI_MAP.magnet;
-
-        container.innerHTML = state.players.map(p => {
-          const inp = formInputs[p.id];
-          const dis = inp.absent ? 'disabled' : '';
-
-          const remButtons = [0, 1, 2].map(v => `
-            <button type="button" class="choice-btn${inp.remainder === v ? ' selected' : ''}" data-pid="${p.id}" data-rem="${v}" ${dis}>${v}</button>
-          `).join('');
-
-          const bankButtons = bankEmojis.map(em => `
-            <button type="button" class="choice-btn emoji-btn${inp.emoji === em.id ? ' selected' : ''}" data-pid="${p.id}" data-emoji="${em.id}" ${dis}>
-              ${em.svg}
-              <span>${em.label}</span>
-            </button>
-          `).join('');
-
-          const rpsButtons = rpsEmojis.map(em => `
-            <button type="button" class="choice-btn emoji-btn${inp.emoji === em.id ? ' selected' : ''}" data-pid="${p.id}" data-emoji="${em.id}" ${dis}>
-              ${em.svg}
-              <span>${em.label}</span>
-            </button>
-          `).join('');
-
-          const magnetButton = `
-            <button type="button" class="choice-btn emoji-btn wide${inp.emoji === magnetEmoji.id ? ' selected' : ''}" data-pid="${p.id}" data-emoji="${magnetEmoji.id}" ${dis}>
-              ${magnetEmoji.svg}
-              <span>${magnetEmoji.label} (Steal 350 from +500 Bank / Miss -500 / Collision -1000)</span>
-            </button>
-          `;
-
-          return `
-            <div class="player-card${inp.absent ? ' absent-card' : ''}">
-              <div class="row-between">
-                <div>
-                  <strong>${esc(p.name)}</strong>
-                  <span class="muted" style="margin-left: 6px;">(${p.score} pts)</span>
-                </div>
-                <label class="absent-toggle">
-                  <input type="checkbox" data-pid="${p.id}" data-absent="1"${inp.absent ? ' checked' : ''}>
-                  Absent (-10)
-                </label>
-              </div>
-
-              <div class="input-grid">
-                <div>
-                  <label class="field-label">Number (0–${maxNum})</label>
-                  <input type="number" inputmode="numeric" min="0" max="${maxNum}" data-pid="${p.id}" data-num="1" value="${esc(inp.number)}" placeholder="0–${maxNum}" ${dis}>
-                </div>
-                <div>
-                  <label class="field-label">Remainder Guess (S % 3)</label>
-                  <div class="rem-group">${remButtons}</div>
-                </div>
-              </div>
-
-              <div class="emoji-section-label">Bank of 4 (Solo +500 / Collision ÷2)</div>
-              <div class="emoji-grid-4">${bankButtons}</div>
-
-              <div class="emoji-section-label">Rock · Paper · Scissors</div>
-              <div class="emoji-grid-3">${rpsButtons}</div>
-
-              <div class="emoji-section-label">Magnet</div>
-              <div class="emoji-grid-1">${magnetButton}</div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      function renderWaExportBox(calc) {
-        const container = document.getElementById('waExportContainer');
-        const textarea = document.getElementById('waExportTextarea');
-        if (!calc) {
-          container.classList.add('hidden');
-          textarea.value = '';
-          return;
-        }
-        textarea.value = buildHebrewWhatsAppMessage(calc);
-        container.classList.remove('hidden');
-      }
-
-      function renderPreview(calc) {
-        const box = document.getElementById('previewContainer');
-        if (!calc) {
-          box.classList.add('hidden');
-          box.innerHTML = '';
-          renderWaExportBox(null);
-          return;
-        }
-
-        const rows = calc.records.map(r => {
-          const choiceStr = r.absent
-            ? 'Absent'
-            : `${r.number} (d=${r.dist}) | r=${r.remainder} | ${EMOJI_MAP[r.emoji].unicode}`;
-          return `<tr>
-            <td><strong>${esc(r.name)}</strong>${r.isImp ? '<span class="imp-badge">IMP</span>' : ''}<div class="muted" style="font-size:12px;">${esc(choiceStr)}</div></td>
-            <td style="font-size:12px;">${esc(r.notes.join(', '))}</td>
-            <td class="num">${r.oldScore} → <strong>${r.newScore}</strong><div>${fmtDelta(r.delta)}</div></td>
-          </tr>`;
-        }).join('');
-
-        box.innerHTML = `
-          <div style="font-weight: 700; margin-bottom: 6px;">
-            Preview: Day ${calc.day} (${calc.slot}) — Round ${calc.roundNumber}
-          </div>
-          <div class="muted" style="margin-bottom: 4px;">
-            Active N = <strong>${calc.N}</strong> | Sum S = <strong>${calc.S}</strong> | S % 3 = <strong>${calc.rem}</strong> | Avg A = <strong>${calc.A}</strong>
-          </div>
-          <div class="muted" style="margin-bottom: 4px;">
-            Prize Bank: <strong>${calc.prizeBankBefore}</strong> (+${calc.roundBankAdded} added, -${calc.prizeBankPaid} paid) → <strong>${calc.prizeBankAfter}</strong>
-          </div>
-          <div class="muted" style="margin-bottom: 8px;">${esc(calc.impMathText)}</div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr><th>Player</th><th>Breakdown</th><th class="num">Score</th></tr>
-              </thead>
-              <tbody>${rows}</tbody>
-            </table>
-          </div>
-        `;
-        box.classList.remove('hidden');
-        renderWaExportBox(calc);
-      }
-
-      function renderHistory() {
-        document.getElementById('historyCount').textContent = state.history.length;
-        const list = document.getElementById('historyList');
-        if (state.history.length === 0) {
-          list.innerHTML = '<div class="muted">No saved rounds yet.</div>';
-          return;
-        }
-        list.innerHTML = state.history.map((h, idx) => {
-          const bankInfo = typeof h.prizeBankAfter === 'number'
-            ? ` | Bank: ${h.prizeBankBefore} → ${h.prizeBankAfter}`
-            : '';
-          const lines = h.records.map(r => {
-            const ch = r.absent ? 'Absent' : `${r.number}, r=${r.remainder}, ${EMOJI_MAP[r.emoji] ? EMOJI_MAP[r.emoji].unicode : r.emoji}`;
-            return `<div style="font-size: 13px; margin-top: 3px;">
-              <strong>${esc(r.name)}</strong>${r.isImp ? ' [IMP]' : ''}: ${esc(ch)} — ${r.oldScore} → <strong>${r.newScore}</strong> (${fmtDelta(r.delta)}) <span class="muted">[${esc(r.notes.join(', '))}]</span>
-            </div>`;
-          }).join('');
-          return `
-            <div class="history-item">
-              <div class="row-between">
-                <strong>Day ${h.day} (${esc(h.slot)}) — Round ${h.roundNumber}</strong>
-                <div class="row-inline">
-                  <span class="muted">S=${h.S}, S%3=${h.rem}, A=${h.A}${esc(bankInfo)}</span>
-                  <button type="button" class="small" data-copy-history-he="${idx}">Copy WA (עברית)</button>
-                </div>
-              </div>
-              ${lines}
-            </div>
-          `;
-        }).join('');
-      }
-
-      function renderAuditLog() {
-        document.getElementById('auditCount').textContent = `${state.auditLog.length} entries`;
-        const list = document.getElementById('auditLogList');
-        if (state.auditLog.length === 0) {
-          list.innerHTML = '<div class="muted">No actions logged yet.</div>';
-          return;
-        }
-        list.innerHTML = state.auditLog.map(item => `
-          <div class="audit-item">
-            <div class="audit-meta">${esc(item.ts)} · <strong>${esc(item.actor)}</strong> · ${esc(item.action)}</div>
-            <div>${esc(item.details)}</div>
-          </div>
-        `).join('');
-      }
-
-      function renderSettings() {
-        document.getElementById('selectMaxNumber').value = String(state.settings.maxNumber);
-        document.getElementById('selectImpMode').value = state.settings.impPayoutMode;
-        document.getElementById('selectPrizeBankTiming').value = state.settings.prizeBankTiming;
-        document.getElementById('chkWaIncludeBank').checked = Boolean(state.settings.waIncludeBank);
-        document.getElementById('chkWaIncludeScores').checked = Boolean(state.settings.waIncludeScores);
-
-        const tpls = normalizeTemplates(state.settings.templates);
-        Object.keys(DEFAULT_TEMPLATES).forEach(k => {
-          const el = document.querySelector(`input[data-tpl="${k}"]`);
-          if (el) el.value = tpls[k];
-        });
-
-        document.getElementById('inputRoomId').value = sbConfig.roomId;
-        document.getElementById('inputSupabaseUrl').value = sbConfig.url;
-        document.getElementById('inputSupabaseKey').value = sbConfig.key;
-        document.getElementById('btnCopySyncLink').disabled = !isCloudReady();
-        document.getElementById('btnUndoRound').disabled = state.history.length === 0;
-      }
-
-      function renderAll() {
-        ensureFormInputs();
-        updatePayloadSizeIndicator();
-        renderActorSelect();
-        renderStandings();
-        renderQuickEdit();
-        renderPlayerInputs();
-        renderHistory();
-        renderAuditLog();
-        renderSettings();
-      }
-
-      // =========================================================================
-      // CLIPBOARD & DETAILED WHATSAPP SUMMARY
-      // =========================================================================
-      function copyText(text) {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).catch(function () {});
-        }
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.top = '-9999px';
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        let ok = false;
-        try {
-          ok = document.execCommand('copy');
-        } catch (e) {
-          ok = false;
-        }
-        document.body.removeChild(ta);
-        return ok;
-      }
-
-      function buildWhatsAppSummary(calc) {
-        const lines = [];
-        lines.push(`*Day ${calc.day} (${calc.slot}) — Round ${calc.roundNumber}*`);
-        lines.push(`S = ${calc.S} | S%3 = ${calc.rem} | A = ${calc.A}`);
-        if (typeof calc.prizeBankAfter === 'number') {
-          lines.push(`Prize Bank: ${calc.prizeBankBefore} (+${calc.roundBankAdded}, -${calc.prizeBankPaid}) → *${calc.prizeBankAfter}*`);
-        }
-        lines.push('');
-        calc.records.forEach(r => {
-          const impTag = r.isImp ? ' [IMP]' : '';
-          const choice = r.absent ? 'Absent' : `${r.number} | r=${r.remainder} | ${EMOJI_MAP[r.emoji] ? EMOJI_MAP[r.emoji].unicode : r.emoji}`;
-          const dStr = r.delta > 0 ? `+${r.delta}` : `${r.delta}`;
-          lines.push(`• *${r.name}*${impTag}: ${choice}`);
-          lines.push(`  ${r.oldScore} → *${r.newScore}* (${dStr}) [${r.notes.join(', ')}]`);
-        });
-        lines.push('');
-        lines.push(`_${calc.impMathText}_`);
-        return lines.join('\n');
-      }
-
-      function getActiveCalcForExport() {
-        const calc = calculateRound();
-        if (!calc.error) return calc;
-        if (lastPreviewCalc) return lastPreviewCalc;
-        if (state.history.length > 0) return state.history[0];
-        return null;
-      }
-
-      // =========================================================================
-      // EVENT LISTENERS
-      // =========================================================================
-      function bindEvents() {
-        // Acting As
-        document.getElementById('selectActor').addEventListener('change', function () {
-          currentActor = this.value;
-          safeSetStorage(ACTOR_KEY, currentActor);
-        });
-
-        // Day & Slot manual adjustment
-        document.getElementById('inputDay').addEventListener('change', function () {
-          const v = parseInt(this.value, 10);
-          if (Number.isInteger(v) && v >= 1) {
-            state.day = v;
-            renderStandings();
-          }
-        });
-
-        document.getElementById('selectSlot').addEventListener('change', function () {
-          state.slot = this.value === '20:00' ? '20:00' : '10:00';
-          renderStandings();
-        });
-
-        // Delegated Round Input Events
-        const inputsContainer = document.getElementById('playerInputsContainer');
-        inputsContainer.addEventListener('input', function (e) {
-          const pid = e.target.getAttribute('data-pid');
-          if (!pid || !formInputs[pid]) return;
-          if (e.target.getAttribute('data-num')) {
-            formInputs[pid].number = e.target.value;
-          }
-        });
-
-        inputsContainer.addEventListener('change', function (e) {
-          const pid = e.target.getAttribute('data-pid');
-          if (!pid || !formInputs[pid]) return;
-          if (e.target.getAttribute('data-absent')) {
-            formInputs[pid].absent = e.target.checked;
-            renderPlayerInputs();
-          }
-        });
-
-        inputsContainer.addEventListener('click', function (e) {
-          const btn = e.target.closest('button[data-pid]');
-          if (!btn || btn.disabled) return;
-          const pid = btn.getAttribute('data-pid');
-          if (!formInputs[pid]) return;
-
-          if (btn.hasAttribute('data-rem')) {
-            formInputs[pid].remainder = parseInt(btn.getAttribute('data-rem'), 10);
-            renderPlayerInputs();
-          } else if (btn.hasAttribute('data-emoji')) {
-            formInputs[pid].emoji = btn.getAttribute('data-emoji');
-            renderPlayerInputs();
-          }
-        });
-
-        // Preview Results
-        document.getElementById('btnPreview').addEventListener('click', function () {
-          showRoundError('');
-          const calc = calculateRound();
-          if (calc.error) {
-            showRoundError(calc.error);
-            renderPreview(null);
-            return;
-          }
-          lastPreviewCalc = calc;
-          renderPreview(calc);
-          document.getElementById('actionFeedback').textContent = 'Preview & WhatsApp message updated.';
-        });
-
-        // Save Round
-        document.getElementById('btnSaveRound').addEventListener('click', function () {
-          showRoundError('');
-          const calc = calculateRound();
-          if (calc.error) {
-            showRoundError(calc.error);
-            return;
-          }
-
-          // Snapshot for undo
-          const prevSnapshot = {
-            players: state.players.map(p => ({ ...p })),
-            prizeBank: state.prizeBank,
-            day: state.day,
-            slot: state.slot,
-            roundNumber: state.roundNumber
-          };
-
-          // Apply new scores & Prize Bank
-          calc.records.forEach(r => {
-            const p = state.players.find(x => x.id === r.id);
-            if (p) p.score = r.newScore;
-          });
-          state.prizeBank = calc.prizeBankAfter;
-
-          // Save to history
-          state.history.unshift({
-            ...calc,
-            prevSnapshot
-          });
-
-          // Advance schedule
-          if (state.slot === '10:00') {
-            state.slot = '20:00';
-          } else {
-            state.slot = '10:00';
-            state.day += 1;
-          }
-          state.roundNumber += 1;
-
-          const summaryBits = calc.records.map(r => `${r.name}: ${r.oldScore}→${r.newScore}`).join(', ');
-          const impLabel = calc.impName ? `Imp: ${calc.impName}` : 'No Imp';
-          addAudit(
-            'Save Round',
-            `Day ${calc.day} (${calc.slot}) R${calc.roundNumber} | ${impLabel} | Bank: ${calc.prizeBankBefore}→${calc.prizeBankAfter} | ${summaryBits}`
-          );
-
-          lastPreviewCalc = calc;
-          resetFormInputs();
-          saveState(false);
-          renderAll();
-          renderPreview(calc);
-          document.getElementById('actionFeedback').textContent = `Saved Day ${calc.day} (${calc.slot})!`;
-        });
-
-        // Copy Formatted Hebrew WhatsApp Message
-        document.getElementById('btnCopyHebrewSummary').addEventListener('click', function () {
-          showRoundError('');
-          const calc = getActiveCalcForExport();
-          if (!calc) {
-            showRoundError('Fill in a round or save a round first to export a WhatsApp message.');
-            return;
-          }
-          renderWaExportBox(calc);
-          const msg = document.getElementById('waExportTextarea').value;
-          const ok = copyText(msg);
-          document.getElementById('actionFeedback').textContent = ok
-            ? 'Hebrew WhatsApp message copied to clipboard!'
-            : 'Message ready in the green box below — select and copy.';
-        });
-
-        // Copy directly from the editable green WhatsApp preview box
-        document.getElementById('btnCopyFromBox').addEventListener('click', function () {
-          const msg = document.getElementById('waExportTextarea').value;
-          if (!msg) return;
-          const ok = copyText(msg);
-          document.getElementById('actionFeedback').textContent = ok
-            ? 'Copied WhatsApp message from preview box!'
-            : 'Could not copy automatically — select text manually.';
-        });
-
-        // Copy Detailed Breakdown Summary
-        document.getElementById('btnCopySummary').addEventListener('click', function () {
-          showRoundError('');
-          const calc = getActiveCalcForExport();
-          if (!calc) {
-            showRoundError('Fill in a round or save a round first to copy a summary.');
-            return;
-          }
-          const ok = copyText(buildWhatsAppSummary(calc));
-          document.getElementById('actionFeedback').textContent = ok
-            ? 'Detailed breakdown copied to clipboard!'
-            : 'Could not copy automatically.';
-        });
-
-        // Copy Hebrew WA message directly from any past History item
-        document.getElementById('historyList').addEventListener('click', function (e) {
-          const btn = e.target.closest('button[data-copy-history-he]');
-          if (!btn) return;
-          const idx = parseInt(btn.getAttribute('data-copy-history-he'), 10);
-          const item = state.history[idx];
-          if (!item) return;
-          renderWaExportBox(item);
-          const msg = document.getElementById('waExportTextarea').value;
-          const ok = copyText(msg);
-          document.getElementById('actionFeedback').textContent = ok
-            ? `Copied Hebrew WhatsApp message for Day ${item.day} (${item.slot})!`
-            : `Loaded Day ${item.day} (${item.slot}) into the WhatsApp preview box.`;
-        });
-
-        // Undo Last Round
-        document.getElementById('btnUndoRound').addEventListener('click', function () {
-          if (state.history.length === 0) return;
-          const last = state.history.shift();
-          if (last && last.prevSnapshot) {
-            state.players = last.prevSnapshot.players.map(p => ({ ...p }));
-            if (typeof last.prevSnapshot.prizeBank === 'number') {
-              state.prizeBank = last.prevSnapshot.prizeBank;
-            }
-            state.day = last.prevSnapshot.day;
-            state.slot = last.prevSnapshot.slot;
-            state.roundNumber = last.prevSnapshot.roundNumber;
-          }
-          addAudit('Undo Round', `Reverted Day ${last.day} (${last.slot}) Round ${last.roundNumber}`);
-          lastPreviewCalc = null;
-          renderPreview(null);
-          saveState(false);
-          renderAll();
-          document.getElementById('actionFeedback').textContent = 'Last round undone.';
-        });
-
-        // Quick Edit Toggle
-        document.getElementById('btnToggleQuickEdit').addEventListener('click', function () {
-          const panel = document.getElementById('quickEditPanel');
-          panel.classList.toggle('hidden');
-          if (!panel.classList.contains('hidden')) renderQuickEdit();
-        });
-
-        document.getElementById('btnCancelQuickEdit').addEventListener('click', function () {
-          document.getElementById('quickEditPanel').classList.add('hidden');
-        });
-
-        document.getElementById('btnSaveQuickEdit').addEventListener('click', function () {
-          const changes = [];
-          state.players.forEach((p, idx) => {
-            const nameInput = document.querySelector(`input[data-edit-name="${idx}"]`);
-            const scoreInput = document.querySelector(`input[data-edit-score="${idx}"]`);
-            const newName = nameInput ? nameInput.value.trim() : p.name;
-            const newScore = scoreInput ? Math.max(0, Math.round(Number(scoreInput.value) || 0)) : p.score;
-
-            if (newName && newName !== p.name) {
-              changes.push(`Renamed "${p.name}" → "${newName}"`);
-              if (currentActor === p.name) {
-                currentActor = newName;
-                safeSetStorage(ACTOR_KEY, currentActor);
-              }
-              p.name = newName;
-            }
-            if (newScore !== p.score) {
-              changes.push(`${p.name} score: ${p.score} → ${newScore}`);
-              p.score = newScore;
-            }
-          });
-
-          const bankInput = document.getElementById('inputPrizeBankOverride');
-          const newBank = bankInput ? Math.max(0, Math.round(Number(bankInput.value) || 0)) : state.prizeBank;
-          if (newBank !== state.prizeBank) {
-            changes.push(`Prize Bank: ${state.prizeBank} → ${newBank}`);
-            state.prizeBank = newBank;
-          }
-
-          if (changes.length > 0) {
-            addAudit('Manual Edit', changes.join('; '));
-            saveState(false);
-            renderAll();
-          }
-          document.getElementById('quickEditPanel').classList.add('hidden');
-        });
-
-        // Supabase Cloud Sync Controls
-        document.getElementById('btnConnectCloud').addEventListener('click', function () {
-          const urlVal = document.getElementById('inputSupabaseUrl').value.trim().replace(/\/+$/, '');
-          const keyVal = document.getElementById('inputSupabaseKey').value.trim();
-          const roomVal = document.getElementById('inputRoomId').value.trim() || DEFAULT_ROOM_ID;
-          if (!urlVal || !keyVal) {
-            document.getElementById('syncFeedback').textContent = 'Enter both the Supabase Project URL and Publishable Key.';
-            return;
-          }
-          sbConfig = { enabled: true, url: urlVal, key: keyVal, roomId: roomVal };
-          saveSupabaseConfig();
-          lastSyncedRev = 0;
-          showSyncNotice('');
-          pullFromSupabase(false);
-        });
-
-        document.getElementById('btnSyncNow').addEventListener('click', function () {
-          if (!isCloudReady()) {
-            document.getElementById('syncFeedback').textContent = 'Tap "Connect & Sync" first.';
-            return;
-          }
-          showSyncNotice('');
-          pullFromSupabase(false);
-        });
-
-        document.getElementById('btnForcePush').addEventListener('click', function () {
-          if (!isCloudReady()) {
-            document.getElementById('syncFeedback').textContent = 'Connect to Supabase first.';
-            return;
-          }
-          showSyncNotice('');
-          state.rev = (state.rev || 0) + 1;
-          state.updatedAt = Date.now();
-          safeSetStorage(STORAGE_KEY, JSON.stringify(state));
-          pushToSupabase(true);
-        });
-
-        document.getElementById('btnCopySyncLink').addEventListener('click', function () {
-          if (!isCloudReady()) return;
-          const base = window.location.href.split('#')[0].split('?')[0];
-          const link = base + '?room=' + encodeURIComponent(sbConfig.roomId);
-          const ok = copyText(link);
-          document.getElementById('syncFeedback').textContent = ok
-            ? `Room link copied! Share it in WhatsApp (Room: ${sbConfig.roomId}).`
-            : 'Could not copy automatically.';
-        });
-
-        document.getElementById('btnDisconnectCloud').addEventListener('click', function () {
-          sbConfig.enabled = false;
-          saveSupabaseConfig();
-          updateSyncStatus('Local Only', 'Cloud sync paused', '');
-          showSyncNotice('');
-          document.getElementById('syncFeedback').textContent = 'Switched to Local Only mode. Tap "Connect & Sync" anytime to reconnect.';
-        });
-
-        // Settings
-        document.getElementById('selectMaxNumber').addEventListener('change', function () {
-          const v = this.value === '999' ? 999 : 99;
-          if (v !== state.settings.maxNumber) {
-            state.settings.maxNumber = v;
-            addAudit('Setting', `Number range changed to 0–${v}`);
-            saveState(false);
-            renderAll();
-          }
-        });
-
-        document.getElementById('selectImpMode').addEventListener('change', function () {
-          const v = this.value === 'net' ? 'net' : 'bonuses';
-          if (v !== state.settings.impPayoutMode) {
-            state.settings.impPayoutMode = v;
-            addAudit('Setting', `Imp payout mode set to "${v}"`);
-            saveState(false);
-            renderAll();
-          }
-        });
-
-        document.getElementById('selectPrizeBankTiming').addEventListener('change', function () {
-          const v = this.value === 'beforeLosses' ? 'beforeLosses' : 'afterLosses';
-          if (v !== state.settings.prizeBankTiming) {
-            state.settings.prizeBankTiming = v;
-            addAudit('Setting', `Prize Bank timing set to "${v}"`);
-            saveState(false);
-            renderAll();
-          }
-        });
-
-        // WhatsApp Template Settings
-        document.getElementById('chkWaIncludeBank').addEventListener('change', function () {
-          state.settings.waIncludeBank = this.checked;
-          saveState(false);
-          if (lastPreviewCalc) renderWaExportBox(lastPreviewCalc);
-        });
-
-        document.getElementById('chkWaIncludeScores').addEventListener('change', function () {
-          state.settings.waIncludeScores = this.checked;
-          saveState(false);
-          if (lastPreviewCalc) renderWaExportBox(lastPreviewCalc);
-        });
-
-        document.getElementById('btnSaveTemplates').addEventListener('click', function () {
-          const updated = { ...DEFAULT_TEMPLATES };
-          Object.keys(DEFAULT_TEMPLATES).forEach(k => {
-            const el = document.querySelector(`input[data-tpl="${k}"]`);
-            if (el && el.value.trim()) {
-              updated[k] = el.value.trim();
-            }
-          });
-          state.settings.templates = updated;
-          addAudit('Setting', 'Updated WhatsApp message templates');
-          saveState(false);
-          renderSettings();
-          if (lastPreviewCalc) renderWaExportBox(lastPreviewCalc);
-          document.getElementById('templatesFeedback').textContent = 'Templates saved!';
-        });
-
-        document.getElementById('btnResetTemplates').addEventListener('click', function () {
-          state.settings.templates = { ...DEFAULT_TEMPLATES };
-          addAudit('Setting', 'Reset WhatsApp message templates to defaults');
-          saveState(false);
-          renderSettings();
-          if (lastPreviewCalc) renderWaExportBox(lastPreviewCalc);
-          document.getElementById('templatesFeedback').textContent = 'Templates reset to default Hebrew phrasing.';
-        });
-
-        // Offline Snapshot & JSON Backup
-        document.getElementById('btnCopyOfflineLink').addEventListener('click', function () {
-          try {
-            const base = window.location.href.split('#')[0].split('?')[0];
-            const link = base + '#state=' + encodeStateToHash(state);
-            const ok = copyText(link);
-            document.getElementById('backupFeedback').textContent = ok
-              ? 'Offline snapshot link copied!'
-              : 'Could not copy automatically.';
-          } catch (e) {
-            document.getElementById('backupFeedback').textContent = 'Failed to create snapshot link.';
-          }
-        });
-
-        document.getElementById('btnExportJson').addEventListener('click', function () {
-          document.getElementById('jsonArea').value = JSON.stringify(state, null, 2);
-          document.getElementById('backupFeedback').textContent = 'JSON exported to text box.';
-        });
-
-        document.getElementById('btnImportJson').addEventListener('click', function () {
-          try {
-            const raw = document.getElementById('jsonArea').value.trim();
-            if (!raw) throw new Error('Paste JSON first.');
-            const parsed = normalizeState(JSON.parse(raw));
-            state = parsed;
-            addAudit('Import', 'Imported state from JSON');
-            resetFormInputs();
-            saveState(false);
-            renderAll();
-            document.getElementById('backupFeedback').textContent = 'JSON imported successfully.';
-          } catch (e) {
-            document.getElementById('backupFeedback').textContent = 'Import failed: ' + e.message;
-          }
-        });
-
-        // Reset All Data (inline confirmation, no confirm())
-        document.getElementById('btnResetAll').addEventListener('click', function () {
-          document.getElementById('resetConfirmRow').classList.remove('hidden');
-        });
-
-        document.getElementById('btnCancelReset').addEventListener('click', function () {
-          document.getElementById('resetConfirmRow').classList.add('hidden');
-        });
-
-        document.getElementById('btnConfirmReset').addEventListener('click', function () {
-          state = createDefaultState();
-          addAudit('Reset', 'All scores, Prize Bank, history, and settings reset to default');
-          resetFormInputs();
-          lastPreviewCalc = null;
-          renderPreview(null);
-          saveState(false);
-          renderAll();
-          document.getElementById('resetConfirmRow').classList.add('hidden');
-          document.getElementById('backupFeedback').textContent = 'All data has been reset.';
-        });
-      }
-
-      // =========================================================================
-      // BULLETPROOF STARTUP
-      // =========================================================================
-      function boot() {
-        try {
-          currentActor = safeGetStorage(ACTOR_KEY) || 'Player 1';
-          const fromParam = initSupabaseConfig();
-          state = loadInitialState();
-          lastSyncedRev = state.rev || 0;
-          resetFormInputs();
-          bindEvents();
-          renderAll();
-
-          if (isCloudReady()) {
-            updateSyncStatus('Syncing...', 'Connecting...', '');
-            pullFromSupabase(!fromParam);
-          } else {
-            updateSyncStatus('Local Only', 'Not connected', '');
-          }
-        } catch (err) {
-          showGlobalError('Startup error: ' + (err && err.message ? err.message : String(err)));
-        }
-      }
-
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', boot);
-      } else {
-        boot();
-      }
-    })();
-  </script>
+  <!-- Modular scripts using relative paths (works on GitHub Pages & local file://) -->
+  <script src="js/config.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/whatsapp.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
