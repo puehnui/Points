@@ -41,6 +41,7 @@
     return {
       maxNumber: maxNumber,
       remainderDivisor: num(r.remainderDivisor, d.remainderDivisor, 2, 10),
+      avgBonusMultiplier: num(r.avgBonusMultiplier, d.avgBonusMultiplier, 0, 1000),
       avgTiePenalty: num(r.avgTiePenalty, d.avgTiePenalty, 0, 1000000),
       impTiePenalty: num(r.impTiePenalty, d.impTiePenalty, 0, 1000000),
       impProximityRange: num(r.impProximityRange, d.impProximityRange, 0, 500),

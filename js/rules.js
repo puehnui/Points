@@ -9,6 +9,7 @@
     const impMode = state.settings.impPayoutMode === 'net';
     const bankAfter = state.settings.prizeBankTiming !== 'beforeLosses';
     const fmt = function (n) { return Number(n).toLocaleString('en-US'); };
+    const avgBonusLabel = r.avgBonusMultiplier === 1 ? '+A' : ('+' + r.avgBonusMultiplier + '×A');
 
     if (lang === 'he') {
       return [
@@ -21,8 +22,8 @@
             '<strong>סכום (S):</strong> סכום המספרים של כל השחקנים הפעילים בלבד (נעדרים לא נספרים).',
             '<strong>שארית (R):</strong> <code>S % ' + r.remainderDivisor + '</code>. כל מי שניחש נכון מקבל <strong>+S</strong> נקודות.',
             '<strong>ממוצע (A):</strong> <code>ceil(S / N)</code> — תמיד <strong>מתעגל כלפי מעלה</strong>.',
-            '<strong>מרחק מהממוצע:</strong> <code>|מספר - A|</code>. השחקן היחיד שהכי קרוב ל-A מקבל <strong>+A</strong> נקודות.',
-            '<strong>תיקו על הכי קרוב:</strong> אם 2 שחקנים או יותר חולקים את המרחק הקטן ביותר, אף אחד לא מקבל +A וכולם מפסידים <strong>-' + fmt(r.avgTiePenalty) + '</strong> (נכנס לקופה).',
+            '<strong>מרחק מהממוצע:</strong> <code>|מספר - A|</code>. השחקן היחיד שהכי קרוב ל-A מקבל <strong>' + avgBonusLabel + '</strong> נקודות.',
+            '<strong>תיקו על הכי קרוב:</strong> אם 2 שחקנים או יותר חולקים את המרחק הקטן ביותר, אף אחד לא מקבל ' + avgBonusLabel + ' וכולם מפסידים <strong>-' + fmt(r.avgTiePenalty) + '</strong> (נכנס לקופה).',
             '<strong>סדר חישוב (לטובת השחקן):</strong> קודם מורידים קנסות → ' + (r.allowNegativeScores ? 'אין רצפת 0 (מותר מינוס)' : 'רצפת 0 (אי אפשר לרדת מתחת ל-0)') + ' → חלוקה ב-2 (עיגול כלפי מעלה) → בסוף מוסיפים בונוסים.'
           ]
         },
@@ -119,8 +120,8 @@
           '<strong>Sum (S):</strong> Total of all active players\' numbers (absent players excluded).',
           '<strong>Remainder (R):</strong> <code>S % ' + r.remainderDivisor + '</code>. Every active player who guessed R gets <strong>+S</strong> points.',
           '<strong>Average (A):</strong> <code>ceil(S / N)</code> — always <strong>rounded UP</strong>.',
-          '<strong>Closest to Average:</strong> Distance is <code>|number - A|</code>. The uniquely closest active player gets <strong>+A</strong> points.',
-          '<strong>Closest Tie:</strong> If 2+ active players share the minimum distance, NOBODY gets +A and all tied closest players lose <strong>-' + fmt(r.avgTiePenalty) + '</strong> (to Prize Bank).',
+          '<strong>Closest to Average:</strong> Distance is <code>|number - A|</code>. The uniquely closest active player gets <strong>' + avgBonusLabel + '</strong> points.',
+          '<strong>Closest Tie:</strong> If 2+ active players share the minimum distance, NOBODY gets ' + avgBonusLabel + ' and all tied closest players lose <strong>-' + fmt(r.avgTiePenalty) + '</strong> (to Prize Bank).',
           '<strong>Order of Operations (Player-Favorable):</strong> Penalties first → ' + (r.allowNegativeScores ? 'No 0 floor (negative allowed)' : '0-point floor (cannot go negative)') + ' → Halving (<code>ceil(score/2)</code>) → Bonuses added last.'
         ]
       },

@@ -23,6 +23,7 @@
   Scorer.DEFAULT_RULES = {
     maxNumber: 99,
     remainderDivisor: 3,
+    avgBonusMultiplier: 5,
     avgTiePenalty: 1000,
     impTiePenalty: 1000,
     impProximityRange: 2,

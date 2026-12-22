@@ -157,10 +157,11 @@
         notes.push('Rem +' + S);
       }
 
-      // 2. Average (+A or -avgTiePenalty)
+      // 2. Average (+avgBonusMultiplier*A or -avgTiePenalty)
       if (closestActive.length === 1 && closestActive[0].id === e.id) {
-        bonuses += A;
-        notes.push('Avg +' + A);
+        const avgGain = A * rules.avgBonusMultiplier;
+        bonuses += avgGain;
+        notes.push('Avg +' + avgGain + (rules.avgBonusMultiplier !== 1 ? ' (' + rules.avgBonusMultiplier + '×A)' : ''));
       } else if (closestActive.length >= 2 && closestActive.some(function (x) { return x.id === e.id; })) {
         bankPenalties += rules.avgTiePenalty;
         notes.push('Avg Tie -' + rules.avgTiePenalty);
