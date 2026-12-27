@@ -137,14 +137,21 @@
       } else {
         const K = activeNonImp.length;
         const mode = state.settings.impPayoutMode;
-        const vals = activeNonImp.map(function (r) {
-          return mode === 'net' ? Math.max(0, r.newScore - r.oldScore) : Math.max(0, r.bonuses || 0);
-        });
+        const excludeBank = typeof calc.impExcludeBankFromAvg === 'boolean' ? calc.impExcludeBankFromAvg : rules.impExcludeBankFromAvg;
+        const vals = Array.isArray(calc.impPassiveVals)
+          ? calc.impPassiveVals
+          : activeNonImp.map(function (r) {
+              const bankAmt = excludeBank ? (r.bankBonus || 0) : 0;
+              return mode === 'net'
+                ? Math.max(0, (r.newScore - bankAmt) - r.oldScore)
+                : Math.max(0, (r.bonuses || 0) - bankAmt);
+            });
         const sumVals = vals.reduce(function (a, b) { return a + b; }, 0);
-        const rawAvg = K > 0 ? Math.ceil(sumVals / K) : 0;
+        const rawAvg = typeof calc.impPassiveRaw === 'number' ? calc.impPassiveRaw : (K > 0 ? Math.ceil(sumVals / K) : 0);
         const actualPay = impRec.bonuses || 0;
+        const exclNote = excludeBank ? ' (ללא זכיות מהקופה)' : '';
         const mathPart = K > 0 ? (' [ceil((' + vals.join('+') + ')/' + K + ') = ' + fmtNum(rawAvg) + (actualPay < rawAvg ? ', הוגבל לקופה ל-' + fmtNum(actualPay) : '') + ']') : '';
-        out.push('• תשלום אימפוסטר: ' + impRec.name + ' התאפס וקיבל +' + fmtNum(actualPay) + mathPart + (calc.impPotTaken > 0 ? ' (נגנב מהקופה)' : '') + '.');
+        out.push('• תשלום אימפוסטר: ' + impRec.name + ' התאפס וקיבל +' + fmtNum(actualPay) + mathPart + exclNote + (calc.impPotTaken > 0 ? ' (נגנב מהקופה)' : '') + '.');
       }
     } else if (Array.isArray(calc.impTieNames) && calc.impTieNames.length > 0) {
       out.push('• ללא אימפוסטר (תיקו בכל המרחקים): ' + fmtList(calc.impTieNames) + ' הפסידו ' + fmtNum(rules.impTiePenalty) + '- כל אחד.');

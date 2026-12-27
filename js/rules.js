@@ -37,7 +37,7 @@
             '<strong>שחקן אחד בלבד (N = 1):</strong> ' + (r.noImpOnSinglePlayer ? 'אין אימפוסטר בסיבוב — השחקן משחק כרגיל!' : 'השחקן היחיד הופך לאימפוסטר.'),
             'האימפוסטר הוא השחקן הפעיל עם ה<strong>מרחק הגדול ביותר והיחיד</strong> מהממוצע A. בתיקו על המרחק הגדול ביותר → קנס <strong>-' + fmt(r.impTiePenalty) + '</strong> והאימפוסטר עובר הלאה.',
             '<strong>קנס קרבה לאימפוסטר:</strong> ' + (r.impProximityRange > 0 ? 'שחקן לא-אימפוסטר בטווח <strong>±' + r.impProximityRange + '</strong> מהמספר של האימפוסטר מפסיד <strong>-' + fmt(r.impProximityPenalty) + '</strong>.' : 'כבוי.'),
-            '<strong>איפוס ותגמול פסיבי:</strong> האימפוסטר משתתף בכל חישובי הסיבוב (והשפעותיו על אחרים ועל הקופה נשארות), ואז מתאפס ומקבל את הממוצע המעוגל למעלה של הרווחים של השאר (' + (impMode ? 'רווח נקי חיובי' : 'בונוסים חיוביים') + ').',
+            '<strong>איפוס ותגמול פסיבי:</strong> האימפוסטר משתתף בכל חישובי הסיבוב (והשפעותיו על אחרים ועל הקופה נשארות), ואז מתאפס ומקבל את הממוצע המעוגל למעלה של הרווחים של השאר (' + (impMode ? 'רווח נקי חיובי' : 'בונוסים חיוביים') + (r.impExcludeBankFromAvg ? ', <strong>ללא זכיות מהקופה</strong>' : '') + ').',
             '<strong>מקור התגמול של האימפוסטר:</strong> ' + (r.impPayoutFromPot ? 'הכסף שהאימפוסטר מקבל <strong>נגנב ישירות מהקופה (Prize Bank)</strong>! (' + (r.impPayoutPotCapMode === 'cap' ? 'מוגבל למה שיש בקופה בפועל — אם הקופה קטנה מהממוצע, האימפוסטר לוקח רק את מה שבקופה.' : 'מרוקן את הקופה והיתרה נוצרת.') + ')' : 'נוצר כבונוס רגיל (לא מהקופה).')
           ]
         },
@@ -141,7 +141,7 @@
           '<strong>Single Player (N = 1):</strong> ' + (r.noImpOnSinglePlayer ? 'There is NO Impostor — the sole player scores normally!' : 'Sole player becomes Imp.'),
           '<strong>Selection:</strong> Active player with the <strong>uniquely largest distance</strong> from A. Ties at farthest distance lose <strong>-' + fmt(r.impTiePenalty) + '</strong> and pass Imp down.',
           '<strong>Imp Proximity:</strong> ' + (r.impProximityRange > 0 ? 'Non-Imp active players within <strong>±' + r.impProximityRange + '</strong> of Imp\'s number lose <strong>-' + fmt(r.impProximityPenalty) + '</strong>.' : 'Disabled.'),
-          '<strong>Reset & Passive Payout:</strong> Imp participates normally (all effects on others & pot persist), then resets and earns the rounded-up average of other active players\' gains (' + (impMode ? 'net positive gains' : 'positive bonuses') + ').',
+          '<strong>Reset & Passive Payout:</strong> Imp participates normally (all effects on others & pot persist), then resets and earns the rounded-up average of other active players\' gains (' + (impMode ? 'net positive gains' : 'positive bonuses') + (r.impExcludeBankFromAvg ? ', <strong>excluding Prize Bank payouts</strong>' : '') + ').',
           '<strong>Paid from the Pot:</strong> ' + (r.impPayoutFromPot ? 'Imp\'s passive payout is <strong>stolen directly from the Prize Bank</strong>! (' + (r.impPayoutPotCapMode === 'cap' ? 'Capped to available pot — if pot is lower, Imp only steals what is in the pot.' : 'Drains pot first, remainder minted.') + ')' : 'Minted directly (not taken from pot).')
         ]
       },

@@ -68,6 +68,7 @@
       enablePrizeBank: typeof r.enablePrizeBank === 'boolean' ? r.enablePrizeBank : d.enablePrizeBank,
       noImpOnSinglePlayer: typeof r.noImpOnSinglePlayer === 'boolean' ? r.noImpOnSinglePlayer : d.noImpOnSinglePlayer,
       impPayoutFromPot: typeof r.impPayoutFromPot === 'boolean' ? r.impPayoutFromPot : d.impPayoutFromPot,
+      impExcludeBankFromAvg: typeof r.impExcludeBankFromAvg === 'boolean' ? r.impExcludeBankFromAvg : d.impExcludeBankFromAvg,
       impPayoutPotCapMode: r.impPayoutPotCapMode === 'topup' ? 'topup' : 'cap',
       skipSaturdayMorning: typeof r.skipSaturdayMorning === 'boolean' ? r.skipSaturdayMorning : d.skipSaturdayMorning,
       enableSpecialRounds: typeof r.enableSpecialRounds === 'boolean' ? r.enableSpecialRounds : d.enableSpecialRounds,

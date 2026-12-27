@@ -69,6 +69,7 @@
     // New core rules
     noImpOnSinglePlayer: true,
     impPayoutFromPot: true,
+    impExcludeBankFromAvg: true,
     impPayoutPotCapMode: 'cap', // 'cap' | 'topup'
     // Schedule & Snitching
     skipSaturdayMorning: true,

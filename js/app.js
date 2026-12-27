@@ -536,6 +536,7 @@
     document.getElementById('selectPrizeBankTiming').value = App.state.settings.prizeBankTiming;
     document.getElementById('inputTimeSlots').value = (App.state.settings.timeSlots || Scorer.DEFAULT_TIME_SLOTS).join(', ');
     document.getElementById('chkImpPayoutFromPot').checked = Boolean(rules.impPayoutFromPot);
+    document.getElementById('chkImpExcludeBankFromAvg').checked = Boolean(rules.impExcludeBankFromAvg);
     document.getElementById('chkNoImpSingle').checked = Boolean(rules.noImpOnSinglePlayer);
     document.getElementById('chkAllowNegative').checked = Boolean(rules.allowNegativeScores);
     document.getElementById('chkEnablePrizeBank').checked = Boolean(rules.enablePrizeBank);
@@ -1060,6 +1061,8 @@
         document.getElementById('selectSnitchMode').value = preset.snitchMode;
         document.getElementById('chkAllowNegative').checked = Boolean(preset.allowNegativeScores);
         document.getElementById('chkEnablePrizeBank').checked = Boolean(preset.enablePrizeBank);
+        document.getElementById('chkImpPayoutFromPot').checked = Boolean(preset.impPayoutFromPot);
+        document.getElementById('chkImpExcludeBankFromAvg').checked = Boolean(preset.impExcludeBankFromAvg);
         document.getElementById('rulesSettingsFeedback').textContent = 'Loaded preset — tap "Save All Custom Rules" to apply.';
       });
     });
@@ -1084,6 +1087,7 @@
         if (el) rawRules[k] = Number(el.value);
       });
       rawRules.impPayoutFromPot = document.getElementById('chkImpPayoutFromPot').checked;
+      rawRules.impExcludeBankFromAvg = document.getElementById('chkImpExcludeBankFromAvg').checked;
       rawRules.impPayoutPotCapMode = document.getElementById('selectImpPotCapMode').value;
       rawRules.noImpOnSinglePlayer = document.getElementById('chkNoImpSingle').checked;
       rawRules.allowNegativeScores = document.getElementById('chkAllowNegative').checked;

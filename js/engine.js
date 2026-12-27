@@ -306,6 +306,7 @@
         return {
           ...e,
           bonuses: 0,
+          bankBonus: 0,
           bankPenalties: rules.absentPenalty,
           directLoss: 0,
           rpsLoss: 0,
@@ -488,6 +489,7 @@
       return {
         ...e,
         bonuses: bonuses,
+        bankBonus: 0,
         bankPenalties: effBankPenalties,
         directLoss: directLoss,
         rpsLoss: rpsLoss,
@@ -533,6 +535,7 @@
           prizeBankPaid = availablePot;
           exactHitters.forEach(function (r) {
             r.bonuses += share;
+            r.bankBonus = (r.bankBonus || 0) + share;
             r.notes.push(exactHitters.length > 1 ? 'Exact Avg Bank +' + share + ' (split)' : 'Exact Avg Bank +' + share);
           });
         } else {
@@ -548,6 +551,7 @@
           prizeBankPaid = halfPot;
           nearHitters.forEach(function (r) {
             r.bonuses += share;
+            r.bankBonus = (r.bankBonus || 0) + share;
             r.notes.push(nearHitters.length > 1 ? 'Near Avg Bank +' + share + ' (split)' : 'Near Avg Bank +' + share);
           });
         } else {
@@ -570,6 +574,8 @@
     const K = activeNonImpRecords.length;
     const impRec = records.find(function (r) { return r.isImp; });
     let impPotTaken = 0;
+    let impPassiveVals = null;
+    let impPassiveRaw = null;
     let impMathText = '';
 
     if (N === 0) {
@@ -594,9 +600,11 @@
       const computePassive = function (availPot) {
         if (K === 0) return { raw: 0, actual: 0, taken: 0, vals: [], sumVals: 0 };
         const mode = state.settings.impPayoutMode;
+        const excludeBank = rules.impExcludeBankFromAvg;
         const vals = activeNonImpRecords.map(function (r) {
-          if (mode === 'net') return Math.max(0, r.newScore - r.oldScore);
-          return Math.max(0, r.bonuses);
+          const bankAmt = excludeBank ? (r.bankBonus || 0) : 0;
+          if (mode === 'net') return Math.max(0, (r.newScore - bankAmt) - r.oldScore);
+          return Math.max(0, r.bonuses - bankAmt);
         });
         const sumVals = vals.reduce(function (a, b) { return a + b; }, 0);
         const raw = Math.ceil(sumVals / K);
@@ -618,6 +626,8 @@
         let extraPayout = 0;
         if (!sr.hunters.jailCancelsImpPayout) {
           const p = computePassive(potAfterAvgPayout);
+          impPassiveVals = p.vals;
+          impPassiveRaw = p.raw;
           extraPayout = p.actual;
           impPotTaken = p.taken;
           impRec.notes.push('Imp Payout +' + p.actual + (p.taken > 0 ? ' (from pot)' : ''));
@@ -643,6 +653,8 @@
         let passiveActual = 0;
         if (!sr.extreme.replacesImpPassive) {
           const p = computePassive(potAfterAvgPayout - extPotTaken);
+          impPassiveVals = p.vals;
+          impPassiveRaw = p.raw;
           passiveActual = p.actual;
           impPotTaken = extPotTaken + p.taken;
           impRec.notes.push('Imp Payout +' + p.actual + (p.taken > 0 ? ' (from pot)' : ''));
@@ -658,6 +670,8 @@
           (impPotTaken > 0 ? ' (' + impPotTaken + ' from pot)' : '') + '.';
       } else {
         const p = computePassive(potAfterAvgPayout);
+        impPassiveVals = p.vals;
+        impPassiveRaw = p.raw;
         impPotTaken = p.taken;
         impRec.bonuses = p.actual;
         impRec.newScore = resetBase + p.actual;
@@ -671,7 +685,8 @@
             ? ' (capped by pot from ' + p.raw + ')'
             : (p.taken > 0 ? ' (stolen from pot)' : '');
           impRec.notes.push('Imp Payout +' + p.actual + cappedNote);
-          const modeLabel = state.settings.impPayoutMode === 'net' ? 'net gains' : 'positive bonuses';
+          const modeLabel = (state.settings.impPayoutMode === 'net' ? 'net gains' : 'positive bonuses') +
+            (rules.impExcludeBankFromAvg ? ', excl. Prize Bank' : '');
           impMathText = 'Imp: ' + impRec.name + ' (num ' + impRec.number + ', dist ' + impRec.dist + ') = ceil((' +
             p.vals.join(' + ') + ') / ' + K + ') = ' + p.raw +
             (p.actual < p.raw ? ' → capped to ' + p.actual + ' by pot' : (p.taken > 0 ? ' (stolen from pot)' : '')) +
@@ -704,6 +719,9 @@
       impCaught: impCaught,
       hunterNames: hunterNames,
       impPotTaken: impPotTaken,
+      impExcludeBankFromAvg: rules.impExcludeBankFromAvg,
+      impPassiveVals: impPassiveVals,
+      impPassiveRaw: impPassiveRaw,
       impMathText: impMathText,
       prizeBankBefore: prizeBankBefore,
       roundBankAdded: roundBankAdded,
