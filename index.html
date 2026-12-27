@@ -8,10 +8,8 @@
 </head>
 <body>
   <div class="container">
-    <!-- Global Fatal / Validation Error Banner -->
     <div id="globalErrorBox" class="error-box hidden"></div>
 
-    <!-- Top Header Card: Title, Acting As, Theme Quick Toggle, Supabase Sync -->
     <header class="card top-card">
       <div class="row-between" style="margin-bottom: 10px;">
         <div class="row-inline" style="gap: 8px;">
@@ -30,7 +28,6 @@
         <select id="selectActor" style="flex: 1;"></select>
       </div>
 
-      <!-- Collapsible Supabase Cloud Sync -->
       <details id="syncDetails">
         <summary>
           <span>Cloud Sync (Supabase)</span>
@@ -66,7 +63,6 @@
       <div id="syncNoticeBox" class="info-box hidden"></div>
     </header>
 
-    <!-- Main Navigation Tabs -->
     <nav class="tab-bar" role="tablist" aria-label="Main Sections">
       <button type="button" class="tab-btn active" role="tab" data-tab="play" aria-selected="true">🎯 Play</button>
       <button type="button" class="tab-btn" role="tab" data-tab="rules" aria-selected="false">📖 Rules</button>
@@ -75,17 +71,15 @@
       <button type="button" class="tab-btn" role="tab" data-tab="settings" aria-selected="false">⚙️ Settings</button>
     </nav>
 
-    <!-- ===================================================================== -->
-    <!-- TAB 1: PLAY (Standings + Round Entry)                                 -->
-    <!-- ===================================================================== -->
+    <!-- TAB 1: PLAY -->
     <section id="tab-play" class="tab-panel">
-      <!-- Live Standings & Quick Edit -->
       <div class="card">
         <div class="row-between" style="margin-bottom: 8px;">
           <div>
             <div class="row-inline" style="gap: 8px;">
               <h2 style="margin: 0;">Live Standings</h2>
               <span id="prizeBankPill" class="pill bank">Prize Bank: 0 pts</span>
+              <span id="activeSpecialPill" class="pill special hidden"></span>
             </div>
             <div id="roundBanner" class="muted" style="margin-top: 4px;"></div>
           </div>
@@ -106,7 +100,6 @@
           </table>
         </div>
 
-        <!-- Inline Quick Editor (Supports Adding/Removing Players & Color Badges) -->
         <div id="quickEditPanel" class="hidden" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
           <div class="row-between" style="margin-bottom: 8px;">
             <h3 style="margin: 0;">Edit Players, Scores &amp; Prize Bank</h3>
@@ -124,27 +117,49 @@
         </div>
       </div>
 
-      <!-- Round Entry -->
       <div class="card">
         <div class="row-between" style="margin-bottom: 10px;">
           <h2 style="margin: 0;">Round Entry</h2>
-          <div class="row-inline">
+          <div class="row-inline" style="gap: 6px;">
             <label class="muted" for="inputDay">Day:</label>
-            <input type="number" id="inputDay" min="1" style="width: 72px; min-height: 36px; padding: 4px 8px;">
-            <select id="selectSlot" style="width: 104px; min-height: 36px; padding: 4px 8px;"></select>
+            <input type="number" id="inputDay" min="1" style="width: 64px; min-height: 36px; padding: 4px 8px;">
+            <select id="selectWeekday" aria-label="Day of Week" style="width: 82px; min-height: 36px; padding: 4px 6px;">
+              <option value="0">Sun</option>
+              <option value="1">Mon</option>
+              <option value="2">Tue</option>
+              <option value="3">Wed</option>
+              <option value="4">Thu</option>
+              <option value="5">Fri</option>
+              <option value="6">Sat</option>
+            </select>
+            <select id="selectSlot" aria-label="Time Slot" style="width: 88px; min-height: 36px; padding: 4px 6px;"></select>
           </div>
         </div>
 
+        <div class="row-inline" style="margin-bottom: 10px;">
+          <label for="selectSpecialOverride" class="muted" style="font-weight: 600; white-space: nowrap;">Special Round:</label>
+          <select id="selectSpecialOverride" style="flex: 1; min-height: 38px; padding: 4px 8px;">
+            <option value="auto">Auto (Weekly Sun–Thu 20:00 Schedule)</option>
+            <option value="none">🎲 Normal Round (Override)</option>
+            <option value="extraLarge">🫈 Extra-Large (Sun 20:00)</option>
+            <option value="hunters">🙃 Hunters (Mon 20:00)</option>
+            <option value="extreme">⛰️ Extreme (Tue 20:00)</option>
+            <option value="bribe">💰 Bribe (Wed 20:00)</option>
+            <option value="extraSmall">👶 Extra-Small (Thu 20:00)</option>
+          </select>
+        </div>
+
+        <div id="specialRoundBanner" class="special-banner hidden"></div>
+        <div id="snitchActiveBanner" class="snitch-banner hidden"></div>
         <div id="roundRuleHint" class="muted" style="margin-bottom: 10px;"></div>
 
-        <!-- Quick Tools: Paste from WhatsApp / Random Fill / Clear -->
         <details id="quickFillDetails" style="margin-bottom: 10px;">
           <summary><span>⚡ Quick Paste / Fill Tools</span></summary>
           <div class="stack" style="margin-top: 10px;">
             <div>
               <label class="field-label" for="quickPasteArea">Quick Paste Choices (one line per player)</label>
               <textarea id="quickPasteArea" placeholder="Examples:&#10;Player 1: 42 1 🔥&#10;Player 2 17 0 🧲&#10;Player 3 absent"></textarea>
-              <div class="tpl-hint">Format: <code>Name Number Remainder Emoji</code> (supports emoji icons or English/Hebrew names like fire/אש, rock/אבן, magnet/מגנט, absent/נעדר).</div>
+              <div class="tpl-hint">Format: <code>Name Number Remainder Emoji [Bribe]</code> (supports emoji icons or English/Hebrew names like fire/אש, rock/אבן, magnet/מגנט, absent/נעדר).</div>
             </div>
             <div class="row-inline">
               <button type="button" id="btnParseQuickPaste" class="primary small" style="flex: 1;">Apply Pasted Inputs</button>
@@ -168,7 +183,6 @@
         </div>
         <div id="actionFeedback" class="muted" style="margin-top: 8px;"></div>
 
-        <!-- Formatted Hebrew WhatsApp Export Box (Editable Copy-Paste) -->
         <div id="waExportContainer" class="wa-export-box hidden">
           <div class="row-between" style="margin-bottom: 8px;">
             <strong style="font-size: 14px;">WhatsApp Message Preview (Ready to Copy-Paste)</strong>
@@ -177,20 +191,17 @@
           <textarea id="waExportTextarea" class="wa-output" aria-label="Formatted WhatsApp Message"></textarea>
         </div>
 
-        <!-- Live Preview Output -->
         <div id="previewContainer" class="preview-box hidden"></div>
       </div>
     </section>
 
-    <!-- ===================================================================== -->
-    <!-- TAB 2: FULL RULES & EDGE CASES                                        -->
-    <!-- ===================================================================== -->
+    <!-- TAB 2: FULL RULES & EDGE CASES -->
     <section id="tab-rules" class="tab-panel hidden">
       <div class="card">
         <div class="row-between" style="margin-bottom: 10px;">
           <div>
             <h2 style="margin: 0;">Full Rules &amp; Edge Cases</h2>
-            <div class="muted">Automatically reflects your active custom rule values.</div>
+            <div class="muted">Automatically reflects your active custom rule &amp; special round values.</div>
           </div>
           <div class="row-inline">
             <button type="button" id="btnRulesLangEn" class="small primary">English</button>
@@ -199,7 +210,7 @@
         </div>
 
         <div class="row-inline" style="margin-bottom: 10px;">
-          <input type="text" id="inputRulesSearch" placeholder="Search rules or edge cases (e.g. magnet, imp, tie, bank, floor)..." style="flex: 1;">
+          <input type="text" id="inputRulesSearch" placeholder="Search rules or edge cases (e.g. bribe, hunters, snitch, extreme, pot)..." style="flex: 1;">
           <button type="button" id="btnCopyRulesWa" class="whatsapp small">Copy Rules for WhatsApp</button>
         </div>
         <div id="rulesFeedback" class="muted" style="margin-bottom: 8px;"></div>
@@ -208,9 +219,7 @@
       </div>
     </section>
 
-    <!-- ===================================================================== -->
-    <!-- TAB 3: STATS & SCORE CHART                                            -->
-    <!-- ===================================================================== -->
+    <!-- TAB 3: STATS & SCORE CHART -->
     <section id="tab-stats" class="tab-panel hidden">
       <div class="card">
         <div class="row-between" style="margin-bottom: 10px;">
@@ -247,9 +256,7 @@
       </div>
     </section>
 
-    <!-- ===================================================================== -->
-    <!-- TAB 4: PUBLIC ROUND HISTORY & AUDIT LOG                               -->
-    <!-- ===================================================================== -->
+    <!-- TAB 4: PUBLIC ROUND HISTORY & AUDIT LOG -->
     <section id="tab-history" class="tab-panel hidden">
       <div class="card">
         <div class="row-between" style="margin-bottom: 10px;">
@@ -257,7 +264,7 @@
           <button type="button" id="btnExportCsv" class="small">Export CSV</button>
         </div>
         <div class="row-inline" style="margin-bottom: 10px;">
-          <input type="text" id="inputHistoryFilter" placeholder="Filter by Day, Player, Emoji, or Imp..." style="flex: 1;">
+          <input type="text" id="inputHistoryFilter" placeholder="Filter by Day, Weekday, Special, Player, Emoji, or Imp..." style="flex: 1;">
         </div>
         <div id="historyList"></div>
       </div>
@@ -271,11 +278,8 @@
       </div>
     </section>
 
-    <!-- ===================================================================== -->
-    <!-- TAB 5: SETTINGS, CUSTOMIZATION & BACKUP                               -->
-    <!-- ===================================================================== -->
+    <!-- TAB 5: SETTINGS, CUSTOMIZATION & BACKUP -->
     <section id="tab-settings" class="tab-panel hidden">
-      <!-- Appearance & Device Preferences -->
       <div class="card">
         <h2>Appearance &amp; Device Preferences</h2>
         <div class="muted" style="margin-bottom: 10px;">Saved only on this device (won't change other players' screens).</div>
@@ -316,11 +320,10 @@
         </div>
       </div>
 
-      <!-- Game Rules Customization (Synced Across Room) -->
       <div class="card">
         <div class="row-between" style="margin-bottom: 8px;">
           <div>
-            <h2 style="margin: 0;">Game Rules Customization</h2>
+            <h2 style="margin: 0;">Game Rules &amp; Special Rounds Customization</h2>
             <div class="muted">Synced across everyone in this room.</div>
           </div>
           <button type="button" id="btnResetRules" class="small">Reset to Standard</button>
@@ -333,132 +336,295 @@
           <button type="button" class="small" data-preset="chaos">Chaos (0–999)</button>
         </div>
 
-        <div class="settings-grid">
-          <div>
-            <label class="field-label" for="rule_maxNumber">Max Number (0 to X)</label>
-            <input type="number" id="rule_maxNumber" min="5" max="9999" data-rule="maxNumber">
+        <details open class="sub-details">
+          <summary><span>🎯 Core Scoring, Impostor &amp; Pot Rules</span></summary>
+          <div class="settings-grid">
+            <div>
+              <label class="field-label" for="rule_maxNumber">Max Number (0 to X)</label>
+              <input type="number" id="rule_maxNumber" min="5" max="9999" data-rule="maxNumber">
+            </div>
+            <div>
+              <label class="field-label" for="rule_remainderDivisor">Remainder Divisor (S % D)</label>
+              <input type="number" id="rule_remainderDivisor" min="2" max="10" data-rule="remainderDivisor">
+            </div>
+            <div>
+              <label class="field-label" for="rule_avgBonusMultiplier">Closest-to-Avg Multiplier (×A)</label>
+              <input type="number" id="rule_avgBonusMultiplier" min="0" max="1000" step="0.5" data-rule="avgBonusMultiplier">
+            </div>
+            <div>
+              <label class="field-label" for="rule_avgTiePenalty">Closest-to-Avg Tie Penalty</label>
+              <input type="number" id="rule_avgTiePenalty" min="0" data-rule="avgTiePenalty">
+            </div>
+            <div>
+              <label class="field-label" for="rule_impTiePenalty">Imp Tie Penalty</label>
+              <input type="number" id="rule_impTiePenalty" min="0" data-rule="impTiePenalty">
+            </div>
+            <div>
+              <label class="field-label" for="rule_impProximityRange">Imp Proximity Range (±N)</label>
+              <input type="number" id="rule_impProximityRange" min="0" max="500" data-rule="impProximityRange">
+            </div>
+            <div>
+              <label class="field-label" for="rule_impProximityPenalty">Imp Proximity Penalty</label>
+              <input type="number" id="rule_impProximityPenalty" min="0" data-rule="impProximityPenalty">
+            </div>
+            <div>
+              <label class="field-label" for="rule_bankSoloBonus">Bank Emoji Solo Bonus</label>
+              <input type="number" id="rule_bankSoloBonus" min="0" data-rule="bankSoloBonus">
+            </div>
+            <div>
+              <label class="field-label" for="rule_rpsSoloBonus">RPS Solo / All-Same Bonus</label>
+              <input type="number" id="rule_rpsSoloBonus" min="0" data-rule="rpsSoloBonus">
+            </div>
+            <div>
+              <label class="field-label" for="rule_rpsTrianglePenalty">RPS 3-Way Triangle Penalty</label>
+              <input type="number" id="rule_rpsTrianglePenalty" min="0" data-rule="rpsTrianglePenalty">
+            </div>
+            <div>
+              <label class="field-label" for="rule_magnetStealAmount">Magnet Steal (per Solo Bank)</label>
+              <input type="number" id="rule_magnetStealAmount" min="0" data-rule="magnetStealAmount">
+            </div>
+            <div>
+              <label class="field-label" for="rule_magnetMissPenalty">Magnet Miss Penalty</label>
+              <input type="number" id="rule_magnetMissPenalty" min="0" data-rule="magnetMissPenalty">
+            </div>
+            <div>
+              <label class="field-label" for="rule_magnetCollisionPenalty">Magnet Collision Penalty</label>
+              <input type="number" id="rule_magnetCollisionPenalty" min="0" data-rule="magnetCollisionPenalty">
+            </div>
+            <div>
+              <label class="field-label" for="rule_absentPenalty">Absent Penalty</label>
+              <input type="number" id="rule_absentPenalty" min="0" data-rule="absentPenalty">
+            </div>
+            <div>
+              <label class="field-label" for="rule_nearAvgRange">Near-Avg 50% Bank Distance</label>
+              <input type="number" id="rule_nearAvgRange" min="0" max="100" data-rule="nearAvgRange">
+            </div>
           </div>
-          <div>
-            <label class="field-label" for="rule_remainderDivisor">Remainder Divisor (S % D)</label>
-            <input type="number" id="rule_remainderDivisor" min="2" max="10" data-rule="remainderDivisor">
+
+          <div class="stack" style="margin-top: 10px;">
+            <div>
+              <label class="field-label" for="selectImpMode">Imp Passive Payout Calculation</label>
+              <select id="selectImpMode">
+                <option value="bonuses">Positive bonuses before penalties (default)</option>
+                <option value="net">Net positive round change: max(0, newScore - oldScore)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="selectImpPotCapMode">When Pot &lt; Imp Payout</label>
+              <select id="selectImpPotCapMode">
+                <option value="cap">Cap to available pot (Imp can only steal what is in the pot)</option>
+                <option value="topup">Drain pot to 0 and mint the remaining difference</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="selectPrizeBankTiming">Prize Bank Payout Timing</label>
+              <select id="selectPrizeBankTiming">
+                <option value="afterLosses">Add round losses to Bank before payout (default)</option>
+                <option value="beforeLosses">Pay from pre-round Bank, then add round losses</option>
+              </select>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkImpPayoutFromPot">
+              <span>Impostor passive payout is stolen from the Prize Bank (Pot)</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkNoImpSingle">
+              <span>No Impostor when only 1 player participates</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkAllowNegative">
+              <span>Allow Negative Scores (disable 0-point floor)</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkEnablePrizeBank">
+              <span>Enable Prize Bank (Exact &amp; Near Average pot payouts)</span>
+            </label>
           </div>
-          <div>
-            <label class="field-label" for="rule_avgBonusMultiplier">Closest-to-Avg Multiplier (×A)</label>
-            <input type="number" id="rule_avgBonusMultiplier" min="0" max="1000" data-rule="avgBonusMultiplier">
+        </details>
+
+        <details open class="sub-details">
+          <summary><span>📅 Weekly Schedule &amp; Snitching (הלשנה)</span></summary>
+          <div class="stack" style="margin-top: 10px;">
+            <div>
+              <label class="field-label" for="inputTimeSlots">Daily Round Time Slots (comma-separated)</label>
+              <input type="text" id="inputTimeSlots" placeholder="10:00, 20:00">
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkSkipSatMorning">
+              <span>Skip Saturday 10:00 round (13 rounds/week)</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkEnableSpecials">
+              <span>Enable automatic Sun–Thu 20:00 Special Rounds</span>
+            </label>
+
+            <hr class="divider">
+
+            <div class="settings-grid" style="margin-top: 0;">
+              <div>
+                <label class="field-label" for="selectSnitchMode">Snitching Active In</label>
+                <select id="selectSnitchMode">
+                  <option value="morning">10:00 Rounds Only (Default)</option>
+                  <option value="all">All Rounds (10:00 &amp; 20:00)</option>
+                  <option value="off">Disabled</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="rule_snitchFee">Snitch Fee (to Pot)</label>
+                <input type="number" id="rule_snitchFee" min="0" data-rule="snitchFee">
+              </div>
+              <div>
+                <label class="field-label" for="rule_snitchStealAmount">Snitch Steal Amount</label>
+                <input type="number" id="rule_snitchStealAmount" min="0" data-rule="snitchStealAmount">
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkSnitchCap">
+              <span>Cap Snitch steal to target's available score (splits if 2+ snitch same target)</span>
+            </label>
           </div>
-          <div>
-            <label class="field-label" for="rule_avgTiePenalty">Closest-to-Avg Tie Penalty</label>
-            <input type="number" id="rule_avgTiePenalty" min="0" data-rule="avgTiePenalty">
+        </details>
+
+        <details class="sub-details">
+          <summary><span>✨ Special Rounds Customization (Sun–Thu 20:00)</span></summary>
+          <div class="stack" style="margin-top: 10px;">
+            <h3>1️⃣ 🫈 Extra-Large (Sunday 20:00)</h3>
+            <div class="settings-grid" style="margin-top: 0;">
+              <div>
+                <label class="field-label" for="sr_xl_max">Max Number</label>
+                <input type="number" id="sr_xl_max" min="10" max="99999" data-sr="extraLarge.maxNumber">
+              </div>
+              <div>
+                <label class="field-label" for="sr_xl_prox">Imp Proximity Range (±N)</label>
+                <input type="number" id="sr_xl_prox" min="0" max="5000" data-sr="extraLarge.impProximityRange">
+              </div>
+              <div>
+                <label class="field-label" for="sr_xl_mult">Closest-to-Avg Multiplier (×A)</label>
+                <input type="number" id="sr_xl_mult" min="0" max="1000" step="0.25" data-sr="extraLarge.avgBonusMultiplier">
+              </div>
+              <div>
+                <label class="field-label" for="sr_xl_near">Near-Avg 50% Bank Distance</label>
+                <input type="number" id="sr_xl_near" min="0" max="500" data-sr="extraLarge.nearAvgRange">
+              </div>
+              <div>
+                <label class="field-label" for="sr_xl_rem">Remainder Bonus Multiplier (×S)</label>
+                <input type="number" id="sr_xl_rem" min="0" max="100" step="0.25" data-sr="extraLarge.remainderMultiplier">
+              </div>
+            </div>
+
+            <hr class="divider">
+
+            <h3>2️⃣ 🙃 Hunters (Monday 20:00)</h3>
+            <div class="settings-grid" style="margin-top: 0;">
+              <div>
+                <label class="field-label" for="sr_hu_reward">Hunter Catch Reward</label>
+                <input type="number" id="sr_hu_reward" min="0" data-sr="hunters.reward">
+              </div>
+              <div>
+                <label class="field-label" for="sr_hu_fine">Impostor Jail Fine (to Bank)</label>
+                <input type="number" id="sr_hu_fine" min="0" data-sr="hunters.impFine">
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="sr_hu_cancel" data-sr-bool="hunters.jailCancelsImpPayout">
+              <span>Caught Impostor loses passive payout while in jail</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="sr_hu_rps" data-sr-bool="hunters.includeRpsSameEmoji">
+              <span>Matching the Impostor's exact RPS emoji also counts as catching them</span>
+            </label>
+
+            <hr class="divider">
+
+            <h3>3️⃣ ⛰️ Extreme (Tuesday 20:00)</h3>
+            <div class="settings-grid" style="margin-top: 0;">
+              <div>
+                <label class="field-label" for="sr_ex_loss">Closest-to-Avg Loss</label>
+                <input type="number" id="sr_ex_loss" min="0" data-sr="extreme.closestPenalty">
+              </div>
+              <div>
+                <label class="field-label" for="sr_ex_bonus">Impostor Bonus</label>
+                <input type="number" id="sr_ex_bonus" min="0" data-sr="extreme.impBonus">
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="sr_ex_replace" data-sr-bool="extreme.replacesImpPassive">
+              <span>Extreme Imp bonus replaces normal passive payout</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="sr_ex_pot" data-sr-bool="extreme.impBonusFromPot">
+              <span>Extreme Imp bonus is stolen from the Prize Bank (Pot)</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="sr_ex_imptie" data-sr-bool="extreme.cancelImpTiePenalty">
+              <span>Cancel Imp Tie (-1,000) penalty in Extreme</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="sr_ex_impprox" data-sr-bool="extreme.cancelImpProx">
+              <span>Cancel Imp Proximity (-500) penalty in Extreme</span>
+            </label>
+
+            <hr class="divider">
+
+            <h3>4️⃣ 💰 Bribe (Wednesday 20:00)</h3>
+            <div class="settings-grid" style="margin-top: 0;">
+              <div>
+                <label class="field-label" for="sr_br_mult">Loss Protection Multiplier (×Bribe)</label>
+                <input type="number" id="sr_br_mult" min="0" max="100" step="0.5" data-sr="bribe.shieldMultiplier">
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="sr_br_nonref" data-sr-bool="bribe.nonRefundableForImp">
+              <span>Upfront Bribe is non-refundable even if player becomes Impostor (anti-exploit)</span>
+            </label>
+
+            <hr class="divider">
+
+            <h3>5️⃣ 👶 Extra-Small (Thursday 20:00)</h3>
+            <div class="settings-grid" style="margin-top: 0;">
+              <div>
+                <label class="field-label" for="sr_xs_max">Max Number</label>
+                <input type="number" id="sr_xs_max" min="1" max="999" data-sr="extraSmall.maxNumber">
+              </div>
+              <div>
+                <label class="field-label" for="sr_xs_prox">Imp Proximity Range (±N)</label>
+                <input type="number" id="sr_xs_prox" min="0" max="100" data-sr="extraSmall.impProximityRange">
+              </div>
+              <div>
+                <label class="field-label" for="sr_xs_mult">Closest-to-Avg Multiplier (×A)</label>
+                <input type="number" id="sr_xs_mult" min="0" max="1000" step="0.5" data-sr="extraSmall.avgBonusMultiplier">
+              </div>
+              <div>
+                <label class="field-label" for="sr_xs_near">Near-Avg 50% Bank Distance</label>
+                <input type="number" id="sr_xs_near" min="0" max="100" data-sr="extraSmall.nearAvgRange">
+              </div>
+            </div>
           </div>
-          <div>
-            <label class="field-label" for="rule_impTiePenalty">Imp Tie Penalty</label>
-            <input type="number" id="rule_impTiePenalty" min="0" data-rule="impTiePenalty">
-          </div>
-          <div>
-            <label class="field-label" for="rule_impProximityRange">Imp Proximity Range (±N)</label>
-            <input type="number" id="rule_impProximityRange" min="0" max="50" data-rule="impProximityRange">
-          </div>
-          <div>
-            <label class="field-label" for="rule_impProximityPenalty">Imp Proximity Penalty</label>
-            <input type="number" id="rule_impProximityPenalty" min="0" data-rule="impProximityPenalty">
-          </div>
-          <div>
-            <label class="field-label" for="rule_bankSoloBonus">Bank Emoji Solo Bonus</label>
-            <input type="number" id="rule_bankSoloBonus" min="0" data-rule="bankSoloBonus">
-          </div>
-          <div>
-            <label class="field-label" for="rule_rpsSoloBonus">RPS Solo / All-Same Bonus</label>
-            <input type="number" id="rule_rpsSoloBonus" min="0" data-rule="rpsSoloBonus">
-          </div>
-          <div>
-            <label class="field-label" for="rule_rpsTrianglePenalty">RPS 3-Way Triangle Penalty</label>
-            <input type="number" id="rule_rpsTrianglePenalty" min="0" data-rule="rpsTrianglePenalty">
-          </div>
-          <div>
-            <label class="field-label" for="rule_magnetStealAmount">Magnet Steal (per Solo Bank)</label>
-            <input type="number" id="rule_magnetStealAmount" min="0" data-rule="magnetStealAmount">
-          </div>
-          <div>
-            <label class="field-label" for="rule_magnetMissPenalty">Magnet Miss Penalty</label>
-            <input type="number" id="rule_magnetMissPenalty" min="0" data-rule="magnetMissPenalty">
-          </div>
-          <div>
-            <label class="field-label" for="rule_magnetCollisionPenalty">Magnet Collision Penalty</label>
-            <input type="number" id="rule_magnetCollisionPenalty" min="0" data-rule="magnetCollisionPenalty">
-          </div>
-          <div>
-            <label class="field-label" for="rule_absentPenalty">Absent Penalty</label>
-            <input type="number" id="rule_absentPenalty" min="0" data-rule="absentPenalty">
-          </div>
-          <div>
-            <label class="field-label" for="rule_nearAvgRange">Near-Avg 50% Bank Distance</label>
-            <input type="number" id="rule_nearAvgRange" min="0" max="10" data-rule="nearAvgRange">
-            <div class="tpl-hint">Set to 0 to disable Near-Avg 50% bank payouts.</div>
-          </div>
-        </div>
+        </details>
 
         <div class="stack" style="margin-top: 12px;">
-          <div>
-            <label class="field-label" for="selectImpMode">Imp Passive Payout Calculation</label>
-            <select id="selectImpMode">
-              <option value="bonuses">Positive bonuses before penalties (default)</option>
-              <option value="net">Net positive round change: max(0, newScore - oldScore)</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="field-label" for="selectPrizeBankTiming">Prize Bank Payout Timing</label>
-            <select id="selectPrizeBankTiming">
-              <option value="afterLosses">Add round losses to Bank before payout (default)</option>
-              <option value="beforeLosses">Pay from pre-round Bank, then add round losses</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="field-label" for="inputTimeSlots">Daily Round Time Slots (comma-separated)</label>
-            <input type="text" id="inputTimeSlots" placeholder="10:00, 20:00">
-            <div class="tpl-hint">Controls automatic schedule progression when saving rounds (e.g., 10:00, 15:00, 20:00).</div>
-          </div>
-
-          <label class="checkbox-row">
-            <input type="checkbox" id="chkAllowNegative">
-            <span>Allow Negative Scores (disable 0-point score floor)</span>
-          </label>
-
-          <label class="checkbox-row">
-            <input type="checkbox" id="chkEnablePrizeBank">
-            <span>Enable Prize Bank (Exact &amp; Near Average pot payouts)</span>
-          </label>
-
-          <button type="button" id="btnSaveRules" class="primary">Save Custom Rules</button>
+          <button type="button" id="btnSaveRules" class="primary">Save All Custom Rules &amp; Special Settings</button>
           <div id="rulesSettingsFeedback" class="muted"></div>
         </div>
       </div>
 
-      <!-- Editable Hebrew WhatsApp Templates -->
       <div class="card">
         <details id="templatesDetails">
           <summary><span>WhatsApp Message Templates (עריכת ניסוחים)</span></summary>
           <div class="stack" style="margin-top: 10px;">
-            <div class="muted">
-              Customize how emoji battles, collisions, headers, and standings appear in the Hebrew WhatsApp export.
-            </div>
-
+            <div class="muted">Customize how emoji battles, collisions, hunters, snitching, and standings appear in Hebrew WhatsApp exports.</div>
             <label class="checkbox-row">
               <input type="checkbox" id="chkWaIncludeRoundHeader">
-              <span>Include Day &amp; Slot line under title</span>
+              <span>Include Day, Weekday &amp; Slot line under title</span>
             </label>
-
             <label class="checkbox-row">
               <input type="checkbox" id="chkWaIncludeBank">
               <span>Include Prize Bank (קופה) line in WhatsApp message</span>
             </label>
-
             <label class="checkbox-row">
               <input type="checkbox" id="chkWaIncludeScores">
               <span>Include updated standings at bottom of WhatsApp message</span>
             </label>
-
             <div>
               <label class="field-label" for="tpl_header">Message Title</label>
               <input type="text" id="tpl_header" class="rtl-input" data-tpl="header">
@@ -528,6 +694,21 @@
               <input type="text" id="tpl_impProx" class="rtl-input" data-tpl="impProx">
               <div class="tpl-hint">Placeholders: {names}, {imp}, {penalty}</div>
             </div>
+            <div>
+              <label class="field-label" for="tpl_hunterCatch">Hunters Catch (🙃)</label>
+              <input type="text" id="tpl_hunterCatch" class="rtl-input" data-tpl="hunterCatch">
+              <div class="tpl-hint">Placeholders: {hunters}, {imp}, {reward}, {fine}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_snitchHit">Snitch Hit (🕵️)</label>
+              <input type="text" id="tpl_snitchHit" class="rtl-input" data-tpl="snitchHit">
+              <div class="tpl-hint">Placeholders: {snitcher}, {target}, {emoji}, {amount}</div>
+            </div>
+            <div>
+              <label class="field-label" for="tpl_snitchMiss">Snitch Miss (🕵️)</label>
+              <input type="text" id="tpl_snitchMiss" class="rtl-input" data-tpl="snitchMiss">
+              <div class="tpl-hint">Placeholders: {snitcher}, {target}, {emoji}, {fee}</div>
+            </div>
 
             <div class="row-inline">
               <button type="button" id="btnSaveTemplates" class="primary" style="flex: 1;">Save Templates</button>
@@ -538,7 +719,6 @@
         </details>
       </div>
 
-      <!-- Offline Snapshot, JSON & CSV Backup -->
       <div class="card">
         <h2>Backup &amp; Danger Zone</h2>
         <div class="stack">
@@ -561,7 +741,6 @@
     </section>
   </div>
 
-  <!-- Modular scripts using relative paths (works on GitHub Pages & local file://) -->
   <script src="js/config.js"></script>
   <script src="js/state.js"></script>
   <script src="js/engine.js"></script>
