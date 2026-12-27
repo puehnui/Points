@@ -632,3 +632,54 @@ body.compact .player-card { padding: 8px; margin-bottom: 8px; }
   margin-top: 8px;
   font-size: 12px;
 }
+
+/* Special Round & Snitching UI */
+.special-banner {
+  background: var(--imp-bg);
+  border: 1px solid var(--imp-border);
+  color: var(--imp-text);
+  border-radius: 8px;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.snitch-banner {
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  color: var(--info-text);
+  border-radius: 8px;
+  padding: 8px 11px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.extra-field-box {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.snitch-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+@media (max-width: 480px) {
+  .snitch-grid { grid-template-columns: 1fr; }
+}
+
+.pill.special {
+  background: var(--imp-bg);
+  border-color: var(--imp-border);
+  color: var(--imp-text);
+  font-weight: 700;
+}
+
+.sub-details {
+  margin-top: 10px;
+  background: var(--surface-alt);
+}
