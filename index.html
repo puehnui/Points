@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WhatsApp Points Scorer</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=4">
 </head>
 <body>
   <div class="container">
@@ -146,6 +146,15 @@
             <option value="extreme">⛰️ Extreme (Tue 20:00)</option>
             <option value="bribe">💰 Bribe (Wed 20:00)</option>
             <option value="extraSmall">👶 Extra-Small (Thu 20:00)</option>
+          </select>
+        </div>
+
+        <div class="row-inline" style="margin-bottom: 10px;">
+          <label for="selectSnitchOverride" class="muted" style="font-weight: 600; white-space: nowrap;">Snitching (הלשנה):</label>
+          <select id="selectSnitchOverride" style="flex: 1; min-height: 38px; padding: 4px 8px;">
+            <option value="auto" id="optSnitchAuto">Auto (Follow Settings / 10:00 Schedule)</option>
+            <option value="on">🕵️ Force ON for this round</option>
+            <option value="off">🚫 Force OFF for this round</option>
           </select>
         </div>
 
@@ -625,6 +634,10 @@
               <input type="checkbox" id="chkWaIncludeScores">
               <span>Include updated standings at bottom of WhatsApp message</span>
             </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkWaIncludeInteractions">
+              <span>Include special interactions &amp; numbers explanation (פירוט אינטראקציות ומספרים)</span>
+            </label>
             <div>
               <label class="field-label" for="tpl_header">Message Title</label>
               <input type="text" id="tpl_header" class="rtl-input" data-tpl="header">
@@ -696,17 +709,17 @@
             </div>
             <div>
               <label class="field-label" for="tpl_hunterCatch">Hunters Catch (🙃)</label>
-              <input type="text" id="tpl_hunterCatch" class="rtl-input" data-tpl="hunterCatch">
+              <input type="text" id="tpl_hunterCatch" class="rtl-input" data-tpl="hunterCatch" value="🙃 {hunters} תפסו את האימפוסטר ({imp}) וקיבלו +{reward}! {imp} נכנס לכלא ({fine}- לקופה)!" placeholder="🙃 {hunters} תפסו את האימפוסטר ({imp}) וקיבלו +{reward}! {imp} נכנס לכלא ({fine}- לקופה)!">
               <div class="tpl-hint">Placeholders: {hunters}, {imp}, {reward}, {fine}</div>
             </div>
             <div>
               <label class="field-label" for="tpl_snitchHit">Snitch Hit (🕵️)</label>
-              <input type="text" id="tpl_snitchHit" class="rtl-input" data-tpl="snitchHit">
+              <input type="text" id="tpl_snitchHit" class="rtl-input" data-tpl="snitchHit" value="🕵️ {snitcher} הלשין על {target} ({emoji}) וגנב +{amount}!" placeholder="🕵️ {snitcher} הלשין על {target} ({emoji}) וגנב +{amount}!">
               <div class="tpl-hint">Placeholders: {snitcher}, {target}, {emoji}, {amount}</div>
             </div>
             <div>
               <label class="field-label" for="tpl_snitchMiss">Snitch Miss (🕵️)</label>
-              <input type="text" id="tpl_snitchMiss" class="rtl-input" data-tpl="snitchMiss">
+              <input type="text" id="tpl_snitchMiss" class="rtl-input" data-tpl="snitchMiss" value="🕵️ {snitcher} הלשין על {target} ({emoji}) וטעה ({fee}- לקופה)." placeholder="🕵️ {snitcher} הלשין על {target} ({emoji}) וטעה ({fee}- לקופה).">
               <div class="tpl-hint">Placeholders: {snitcher}, {target}, {emoji}, {fee}</div>
             </div>
 
@@ -741,13 +754,13 @@
     </section>
   </div>
 
-  <script src="js/config.js"></script>
-  <script src="js/state.js"></script>
-  <script src="js/engine.js"></script>
-  <script src="js/whatsapp.js"></script>
-  <script src="js/rules.js"></script>
-  <script src="js/stats.js"></script>
-  <script src="js/sync.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/config.js?v=4"></script>
+  <script src="js/state.js?v=4"></script>
+  <script src="js/engine.js?v=4"></script>
+  <script src="js/whatsapp.js?v=4"></script>
+  <script src="js/rules.js?v=4"></script>
+  <script src="js/stats.js?v=4"></script>
+  <script src="js/sync.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>
