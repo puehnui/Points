@@ -265,6 +265,15 @@
     document.getElementById('inputDay').value = App.state.day;
     document.getElementById('selectWeekday').value = String(ctx.weekday);
     document.getElementById('selectSpecialOverride').value = App.state.specialOverride || 'auto';
+    const snOvrSel = document.getElementById('selectSnitchOverride');
+    if (snOvrSel) snOvrSel.value = App.state.snitchOverride || 'auto';
+    const snAutoOpt = document.getElementById('optSnitchAuto');
+    if (snAutoOpt) {
+      const modeHint = rules.snitchMode === 'off'
+        ? 'Disabled in Settings'
+        : (ctx.snitchAutoActive ? 'Currently ON — ' + App.state.slot : 'Currently OFF — ' + App.state.slot);
+      snAutoOpt.textContent = 'Auto (' + modeHint + ')';
+    }
 
     const slotSel = document.getElementById('selectSlot');
     const slots = App.state.settings.timeSlots || Scorer.DEFAULT_TIME_SLOTS;
@@ -538,6 +547,8 @@
     document.getElementById('chkWaIncludeRoundHeader').checked = Boolean(App.state.settings.waIncludeRoundHeader);
     document.getElementById('chkWaIncludeBank').checked = Boolean(App.state.settings.waIncludeBank);
     document.getElementById('chkWaIncludeScores').checked = Boolean(App.state.settings.waIncludeScores);
+    const chkWaInt = document.getElementById('chkWaIncludeInteractions');
+    if (chkWaInt) chkWaInt.checked = Boolean(App.state.settings.waIncludeInteractions);
 
     const tpls = Scorer.normalizeTemplates(App.state.settings.templates);
     Object.keys(Scorer.DEFAULT_TEMPLATES).forEach(function (k) {
@@ -688,6 +699,14 @@
       renderStandings();
       renderPlayerInputs();
     });
+    const snOvrEl = document.getElementById('selectSnitchOverride');
+    if (snOvrEl) {
+      snOvrEl.addEventListener('change', function () {
+        App.state.snitchOverride = this.value;
+        renderStandings();
+        renderPlayerInputs();
+      });
+    }
 
     document.getElementById('btnParseQuickPaste').addEventListener('click', function () {
       const text = document.getElementById('quickPasteArea').value;
@@ -738,7 +757,10 @@
         renderPlayerInputs();
       } else if (e.target.getAttribute('data-snitch-target')) {
         App.formInputs[pid].snitchTarget = e.target.value;
-        if (!e.target.value) App.formInputs[pid].snitchEmoji = '';
+        if (!e.target.value) {
+          App.formInputs[pid].snitchEmoji = '';
+          renderPlayerInputs();
+        }
       } else if (e.target.getAttribute('data-snitch-emoji')) {
         App.formInputs[pid].snitchEmoji = e.target.value;
       }
@@ -785,6 +807,7 @@
         weekday: App.state.weekday,
         slot: App.state.slot,
         specialOverride: App.state.specialOverride,
+        snitchOverride: App.state.snitchOverride,
         roundNumber: App.state.roundNumber
       };
 
@@ -801,6 +824,7 @@
       App.state.weekday = nextPos.weekday;
       App.state.slot = nextPos.slot;
       App.state.specialOverride = 'auto';
+      App.state.snitchOverride = 'auto';
       App.state.roundNumber += 1;
 
       const summaryBits = calc.records.map(function (r) { return r.name + ': ' + r.oldScore + '→' + r.newScore; }).join(', ');
@@ -900,6 +924,7 @@
         if (typeof last.prevSnapshot.weekday === 'number') App.state.weekday = last.prevSnapshot.weekday;
         App.state.slot = last.prevSnapshot.slot;
         App.state.specialOverride = last.prevSnapshot.specialOverride || 'auto';
+        App.state.snitchOverride = last.prevSnapshot.snitchOverride || 'auto';
         App.state.roundNumber = last.prevSnapshot.roundNumber;
       }
       App.addAudit('Undo Round', 'Reverted Day ' + last.day + ' (' + last.slot + ') Round ' + last.roundNumber);
@@ -1153,11 +1178,14 @@
       document.getElementById('syncFeedback').textContent = 'Switched to Local Only mode.';
     });
 
-    ['chkWaIncludeRoundHeader', 'chkWaIncludeBank', 'chkWaIncludeScores'].forEach(function (id) {
-      document.getElementById(id).addEventListener('change', function () {
+    ['chkWaIncludeRoundHeader', 'chkWaIncludeBank', 'chkWaIncludeScores', 'chkWaIncludeInteractions'].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', function () {
         App.state.settings.waIncludeRoundHeader = document.getElementById('chkWaIncludeRoundHeader').checked;
         App.state.settings.waIncludeBank = document.getElementById('chkWaIncludeBank').checked;
         App.state.settings.waIncludeScores = document.getElementById('chkWaIncludeScores').checked;
+        App.state.settings.waIncludeInteractions = document.getElementById('chkWaIncludeInteractions').checked;
         App.saveState(false);
         if (App.lastPreviewCalc) renderWaExportBox(App.lastPreviewCalc);
       });

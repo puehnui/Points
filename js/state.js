@@ -158,9 +158,18 @@
 
     const specialMeta = Scorer.SPECIAL_ROUNDS[specialId] || Scorer.SPECIAL_ROUNDS.none;
 
-    const snitchActive =
+    const slots = (state.settings && Array.isArray(state.settings.timeSlots) && state.settings.timeSlots.length > 0)
+      ? state.settings.timeSlots
+      : Scorer.DEFAULT_TIME_SLOTS;
+    const slotTrim = String(slot || '').trim();
+    const isMorningSlot = slotTrim === '10:00' || /^10:00\b/i.test(slotTrim) || (slots.length > 1 && slotTrim === String(slots[0] || '').trim());
+    const snitchOverride = ['auto', 'on', 'off'].includes(state.snitchOverride) ? state.snitchOverride : 'auto';
+    const snitchAutoActive =
       rules.snitchMode === 'all' ||
-      (rules.snitchMode === 'morning' && slot === '10:00');
+      (rules.snitchMode === 'morning' && isMorningSlot);
+    const snitchActive = snitchOverride === 'on'
+      ? true
+      : (snitchOverride === 'off' ? false : snitchAutoActive);
 
     const eff = {
       maxNumber: rules.maxNumber,
@@ -196,6 +205,8 @@
       isExtraLarge: specialId === 'extraLarge',
       isExtraSmall: specialId === 'extraSmall',
       snitchActive: snitchActive,
+      snitchAutoActive: snitchAutoActive,
+      snitchOverride: snitchOverride,
       rules: rules,
       sr: sr,
       eff: eff
@@ -246,6 +257,7 @@
       weekday: 0,
       slot: '10:00',
       specialOverride: 'auto',
+      snitchOverride: 'auto',
       roundNumber: 1,
       settings: {
         maxNumber: 99,
@@ -254,6 +266,7 @@
         waIncludeRoundHeader: false,
         waIncludeBank: true,
         waIncludeScores: false,
+        waIncludeInteractions: true,
         timeSlots: Scorer.DEFAULT_TIME_SLOTS.slice(),
         rules: { ...Scorer.DEFAULT_RULES },
         specialSettings: Scorer.normalizeSpecialSettings(Scorer.DEFAULT_SPECIAL_SETTINGS),
@@ -306,6 +319,7 @@
     }
     const specialOverride = (typeof raw.specialOverride === 'string' && (raw.specialOverride === 'auto' || Scorer.SPECIAL_ROUNDS[raw.specialOverride]))
       ? raw.specialOverride : 'auto';
+    const snitchOverride = ['auto', 'on', 'off'].includes(raw.snitchOverride) ? raw.snitchOverride : 'auto';
     const roundNumber = (typeof raw.roundNumber === 'number' && raw.roundNumber >= 1) ? Math.floor(raw.roundNumber) : 1;
 
     return {
@@ -315,6 +329,7 @@
       weekday: weekday,
       slot: slot,
       specialOverride: specialOverride,
+      snitchOverride: snitchOverride,
       roundNumber: roundNumber,
       settings: {
         maxNumber: rules.maxNumber,
@@ -323,6 +338,7 @@
         waIncludeRoundHeader: typeof s.waIncludeRoundHeader === 'boolean' ? s.waIncludeRoundHeader : false,
         waIncludeBank: typeof s.waIncludeBank === 'boolean' ? s.waIncludeBank : true,
         waIncludeScores: typeof s.waIncludeScores === 'boolean' ? s.waIncludeScores : false,
+        waIncludeInteractions: typeof s.waIncludeInteractions === 'boolean' ? s.waIncludeInteractions : true,
         timeSlots: timeSlots,
         rules: rules,
         specialSettings: specialSettings,
