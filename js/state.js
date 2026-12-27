@@ -10,6 +10,24 @@
     try { localStorage.setItem(key, val); return true; } catch (e) { return false; }
   };
 
+  function clampInt(val, fallback, min, max) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    const c = Math.round(n);
+    if (min !== undefined && c < min) return min;
+    if (max !== undefined && c > max) return max;
+    return c;
+  }
+
+  function clampFloat(val, fallback, min, max) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    const c = Math.round(n * 100) / 100;
+    if (min !== undefined && c < min) return min;
+    if (max !== undefined && c > max) return max;
+    return c;
+  }
+
   Scorer.normalizeTemplates = function (rawTpl) {
     const out = { ...Scorer.DEFAULT_TEMPLATES };
     if (rawTpl && typeof rawTpl === 'object') {
@@ -25,49 +43,194 @@
   Scorer.normalizeRules = function (rawRules, legacyMaxNumber) {
     const d = Scorer.DEFAULT_RULES;
     const r = (rawRules && typeof rawRules === 'object') ? rawRules : {};
-    const num = function (val, fallback, min, max) {
-      const n = Number(val);
-      if (!Number.isFinite(n)) return fallback;
-      const clamped = Math.round(n);
-      if (min !== undefined && clamped < min) return min;
-      if (max !== undefined && clamped > max) return max;
-      return clamped;
-    };
 
     const maxNumber = r.maxNumber !== undefined
-      ? num(r.maxNumber, d.maxNumber, 5, 9999)
+      ? clampInt(r.maxNumber, d.maxNumber, 5, 9999)
       : (legacyMaxNumber === 999 ? 999 : d.maxNumber);
 
     return {
       maxNumber: maxNumber,
-      remainderDivisor: num(r.remainderDivisor, d.remainderDivisor, 2, 10),
-      avgBonusMultiplier: num(r.avgBonusMultiplier, d.avgBonusMultiplier, 0, 1000),
-      avgTiePenalty: num(r.avgTiePenalty, d.avgTiePenalty, 0, 1000000),
-      impTiePenalty: num(r.impTiePenalty, d.impTiePenalty, 0, 1000000),
-      impProximityRange: num(r.impProximityRange, d.impProximityRange, 0, 500),
-      impProximityPenalty: num(r.impProximityPenalty, d.impProximityPenalty, 0, 1000000),
-      bankSoloBonus: num(r.bankSoloBonus, d.bankSoloBonus, 0, 1000000),
-      rpsSoloBonus: num(r.rpsSoloBonus, d.rpsSoloBonus, 0, 1000000),
-      rpsTrianglePenalty: num(r.rpsTrianglePenalty, d.rpsTrianglePenalty, 0, 1000000),
-      magnetStealAmount: num(r.magnetStealAmount, d.magnetStealAmount, 0, 1000000),
-      magnetMissPenalty: num(r.magnetMissPenalty, d.magnetMissPenalty, 0, 1000000),
-      magnetCollisionPenalty: num(r.magnetCollisionPenalty, d.magnetCollisionPenalty, 0, 1000000),
-      absentPenalty: num(r.absentPenalty, d.absentPenalty, 0, 1000000),
-      nearAvgRange: num(r.nearAvgRange, d.nearAvgRange, 0, 100),
+      remainderDivisor: clampInt(r.remainderDivisor, d.remainderDivisor, 2, 10),
+      avgBonusMultiplier: clampFloat(r.avgBonusMultiplier, d.avgBonusMultiplier, 0, 1000),
+      avgTiePenalty: clampInt(r.avgTiePenalty, d.avgTiePenalty, 0, 1000000),
+      impTiePenalty: clampInt(r.impTiePenalty, d.impTiePenalty, 0, 1000000),
+      impProximityRange: clampInt(r.impProximityRange, d.impProximityRange, 0, 500),
+      impProximityPenalty: clampInt(r.impProximityPenalty, d.impProximityPenalty, 0, 1000000),
+      bankSoloBonus: clampInt(r.bankSoloBonus, d.bankSoloBonus, 0, 1000000),
+      rpsSoloBonus: clampInt(r.rpsSoloBonus, d.rpsSoloBonus, 0, 1000000),
+      rpsTrianglePenalty: clampInt(r.rpsTrianglePenalty, d.rpsTrianglePenalty, 0, 1000000),
+      magnetStealAmount: clampInt(r.magnetStealAmount, d.magnetStealAmount, 0, 1000000),
+      magnetMissPenalty: clampInt(r.magnetMissPenalty, d.magnetMissPenalty, 0, 1000000),
+      magnetCollisionPenalty: clampInt(r.magnetCollisionPenalty, d.magnetCollisionPenalty, 0, 1000000),
+      absentPenalty: clampInt(r.absentPenalty, d.absentPenalty, 0, 1000000),
+      nearAvgRange: clampInt(r.nearAvgRange, d.nearAvgRange, 0, 100),
       allowNegativeScores: typeof r.allowNegativeScores === 'boolean' ? r.allowNegativeScores : d.allowNegativeScores,
-      enablePrizeBank: typeof r.enablePrizeBank === 'boolean' ? r.enablePrizeBank : d.enablePrizeBank
+      enablePrizeBank: typeof r.enablePrizeBank === 'boolean' ? r.enablePrizeBank : d.enablePrizeBank,
+      noImpOnSinglePlayer: typeof r.noImpOnSinglePlayer === 'boolean' ? r.noImpOnSinglePlayer : d.noImpOnSinglePlayer,
+      impPayoutFromPot: typeof r.impPayoutFromPot === 'boolean' ? r.impPayoutFromPot : d.impPayoutFromPot,
+      impPayoutPotCapMode: r.impPayoutPotCapMode === 'topup' ? 'topup' : 'cap',
+      skipSaturdayMorning: typeof r.skipSaturdayMorning === 'boolean' ? r.skipSaturdayMorning : d.skipSaturdayMorning,
+      enableSpecialRounds: typeof r.enableSpecialRounds === 'boolean' ? r.enableSpecialRounds : d.enableSpecialRounds,
+      snitchMode: ['morning', 'all', 'off'].includes(r.snitchMode) ? r.snitchMode : d.snitchMode,
+      snitchFee: clampInt(r.snitchFee, d.snitchFee, 0, 100000),
+      snitchStealAmount: clampInt(r.snitchStealAmount, d.snitchStealAmount, 0, 1000000),
+      snitchCapToBalance: typeof r.snitchCapToBalance === 'boolean' ? r.snitchCapToBalance : d.snitchCapToBalance
     };
   };
 
-  Scorer.hasCustomRules = function (st) {
-    const cur = Scorer.getActiveRules(st);
-    const def = Scorer.DEFAULT_RULES;
-    return Object.keys(def).some(function (k) { return cur[k] !== def[k]; });
+  Scorer.normalizeSpecialSettings = function (rawSr) {
+    const d = Scorer.DEFAULT_SPECIAL_SETTINGS;
+    const s = (rawSr && typeof rawSr === 'object') ? rawSr : {};
+    const xl = (s.extraLarge && typeof s.extraLarge === 'object') ? s.extraLarge : {};
+    const hu = (s.hunters && typeof s.hunters === 'object') ? s.hunters : {};
+    const ex = (s.extreme && typeof s.extreme === 'object') ? s.extreme : {};
+    const br = (s.bribe && typeof s.bribe === 'object') ? s.bribe : {};
+    const xs = (s.extraSmall && typeof s.extraSmall === 'object') ? s.extraSmall : {};
+
+    return {
+      extraLarge: {
+        maxNumber: clampInt(xl.maxNumber, d.extraLarge.maxNumber, 10, 99999),
+        impProximityRange: clampInt(xl.impProximityRange, d.extraLarge.impProximityRange, 0, 5000),
+        avgBonusMultiplier: clampFloat(xl.avgBonusMultiplier, d.extraLarge.avgBonusMultiplier, 0, 1000),
+        nearAvgRange: clampInt(xl.nearAvgRange, d.extraLarge.nearAvgRange, 0, 500),
+        remainderMultiplier: clampFloat(xl.remainderMultiplier, d.extraLarge.remainderMultiplier, 0, 100)
+      },
+      hunters: {
+        reward: clampInt(hu.reward, d.hunters.reward, 0, 1000000),
+        impFine: clampInt(hu.impFine, d.hunters.impFine, 0, 1000000),
+        jailCancelsImpPayout: typeof hu.jailCancelsImpPayout === 'boolean' ? hu.jailCancelsImpPayout : d.hunters.jailCancelsImpPayout,
+        includeRpsSameEmoji: typeof hu.includeRpsSameEmoji === 'boolean' ? hu.includeRpsSameEmoji : d.hunters.includeRpsSameEmoji
+      },
+      extreme: {
+        closestPenalty: clampInt(ex.closestPenalty, d.extreme.closestPenalty, 0, 1000000),
+        impBonus: clampInt(ex.impBonus, d.extreme.impBonus, 0, 1000000),
+        replacesImpPassive: typeof ex.replacesImpPassive === 'boolean' ? ex.replacesImpPassive : d.extreme.replacesImpPassive,
+        impBonusFromPot: typeof ex.impBonusFromPot === 'boolean' ? ex.impBonusFromPot : d.extreme.impBonusFromPot,
+        cancelImpTiePenalty: typeof ex.cancelImpTiePenalty === 'boolean' ? ex.cancelImpTiePenalty : d.extreme.cancelImpTiePenalty,
+        cancelImpProx: typeof ex.cancelImpProx === 'boolean' ? ex.cancelImpProx : d.extreme.cancelImpProx
+      },
+      bribe: {
+        shieldMultiplier: clampFloat(br.shieldMultiplier, d.bribe.shieldMultiplier, 0, 100),
+        nonRefundableForImp: typeof br.nonRefundableForImp === 'boolean' ? br.nonRefundableForImp : d.bribe.nonRefundableForImp
+      },
+      extraSmall: {
+        maxNumber: clampInt(xs.maxNumber, d.extraSmall.maxNumber, 1, 999),
+        impProximityRange: clampInt(xs.impProximityRange, d.extraSmall.impProximityRange, 0, 100),
+        avgBonusMultiplier: clampFloat(xs.avgBonusMultiplier, d.extraSmall.avgBonusMultiplier, 0, 1000),
+        nearAvgRange: clampInt(xs.nearAvgRange, d.extraSmall.nearAvgRange, 0, 100)
+      }
+    };
   };
 
   Scorer.getActiveRules = function (st) {
     const s = (st && st.settings) ? st.settings : {};
     return Scorer.normalizeRules(s.rules, s.maxNumber);
+  };
+
+  Scorer.getSpecialSettings = function (st) {
+    const s = (st && st.settings) ? st.settings : {};
+    return Scorer.normalizeSpecialSettings(s.specialSettings);
+  };
+
+  Scorer.hasCustomRules = function (st) {
+    const cur = Scorer.getActiveRules(st);
+    const def = Scorer.DEFAULT_RULES;
+    if (Object.keys(def).some(function (k) { return cur[k] !== def[k]; })) return true;
+    const curSr = Scorer.getSpecialSettings(st);
+    const defSr = Scorer.DEFAULT_SPECIAL_SETTINGS;
+    return JSON.stringify(curSr) !== JSON.stringify(defSr);
+  };
+
+  Scorer.getEffectiveRoundContext = function (state) {
+    const rules = Scorer.getActiveRules(state);
+    const sr = Scorer.getSpecialSettings(state);
+    const weekday = (typeof state.weekday === 'number' && state.weekday >= 0 && state.weekday <= 6)
+      ? state.weekday : ((Math.max(1, state.day || 1) - 1) % 7);
+    const slot = state.slot || '10:00';
+    const override = state.specialOverride || 'auto';
+
+    let specialId = 'none';
+    if (override !== 'auto' && Scorer.SPECIAL_ROUNDS[override]) {
+      specialId = override;
+    } else if (rules.enableSpecialRounds && slot === '20:00' && Scorer.WEEKDAY_SPECIAL_MAP[weekday]) {
+      specialId = Scorer.WEEKDAY_SPECIAL_MAP[weekday];
+    }
+
+    const specialMeta = Scorer.SPECIAL_ROUNDS[specialId] || Scorer.SPECIAL_ROUNDS.none;
+
+    const snitchActive =
+      rules.snitchMode === 'all' ||
+      (rules.snitchMode === 'morning' && slot === '10:00');
+
+    const eff = {
+      maxNumber: rules.maxNumber,
+      remainderDivisor: rules.remainderDivisor,
+      avgBonusMultiplier: rules.avgBonusMultiplier,
+      impProximityRange: rules.impProximityRange,
+      nearAvgRange: rules.nearAvgRange,
+      remainderMultiplier: 1
+    };
+
+    if (specialId === 'extraLarge') {
+      eff.maxNumber = sr.extraLarge.maxNumber;
+      eff.impProximityRange = sr.extraLarge.impProximityRange;
+      eff.avgBonusMultiplier = sr.extraLarge.avgBonusMultiplier;
+      eff.nearAvgRange = sr.extraLarge.nearAvgRange;
+      eff.remainderMultiplier = sr.extraLarge.remainderMultiplier;
+    } else if (specialId === 'extraSmall') {
+      eff.maxNumber = sr.extraSmall.maxNumber;
+      eff.impProximityRange = sr.extraSmall.impProximityRange;
+      eff.avgBonusMultiplier = sr.extraSmall.avgBonusMultiplier;
+      eff.nearAvgRange = sr.extraSmall.nearAvgRange;
+    }
+
+    return {
+      weekday: weekday,
+      weekdayMeta: Scorer.WEEKDAYS[weekday],
+      slot: slot,
+      specialId: specialId,
+      specialMeta: specialMeta,
+      isHunters: specialId === 'hunters',
+      isExtreme: specialId === 'extreme',
+      isBribe: specialId === 'bribe',
+      isExtraLarge: specialId === 'extraLarge',
+      isExtraSmall: specialId === 'extraSmall',
+      snitchActive: snitchActive,
+      rules: rules,
+      sr: sr,
+      eff: eff
+    };
+  };
+
+  Scorer.getNextSchedulePosition = function (state) {
+    const rules = Scorer.getActiveRules(state);
+    const slots = (state.settings && Array.isArray(state.settings.timeSlots) && state.settings.timeSlots.length > 0)
+      ? state.settings.timeSlots
+      : Scorer.DEFAULT_TIME_SLOTS;
+
+    let day = state.day || 1;
+    let weekday = (typeof state.weekday === 'number' && state.weekday >= 0 && state.weekday <= 6)
+      ? state.weekday : ((day - 1) % 7);
+    let slotIdx = slots.indexOf(state.slot);
+    if (slotIdx < 0) slotIdx = 0;
+
+    if (slotIdx < slots.length - 1) {
+      slotIdx += 1;
+    } else {
+      slotIdx = 0;
+      day += 1;
+      weekday = (weekday + 1) % 7;
+    }
+
+    if (rules.skipSaturdayMorning && weekday === 6 && slots[slotIdx] === '10:00' && slots.length > 1) {
+      slotIdx += 1;
+    }
+
+    return {
+      day: day,
+      weekday: weekday,
+      slot: slots[slotIdx]
+    };
   };
 
   Scorer.createDefaultState = function () {
@@ -80,7 +243,9 @@
       ],
       prizeBank: 0,
       day: 1,
+      weekday: 0,
       slot: '10:00',
+      specialOverride: 'auto',
       roundNumber: 1,
       settings: {
         maxNumber: 99,
@@ -91,6 +256,7 @@
         waIncludeScores: false,
         timeSlots: Scorer.DEFAULT_TIME_SLOTS.slice(),
         rules: { ...Scorer.DEFAULT_RULES },
+        specialSettings: Scorer.normalizeSpecialSettings(Scorer.DEFAULT_SPECIAL_SETTINGS),
         templates: { ...Scorer.DEFAULT_TEMPLATES }
       },
       history: [],
@@ -106,6 +272,7 @@
 
     const s = (raw.settings && typeof raw.settings === 'object') ? raw.settings : {};
     const rules = Scorer.normalizeRules(s.rules, s.maxNumber);
+    const specialSettings = Scorer.normalizeSpecialSettings(s.specialSettings);
     const allowNeg = rules.allowNegativeScores;
 
     let players = def.players;
@@ -131,14 +298,23 @@
     const prizeBank = (typeof raw.prizeBank === 'number' && Number.isFinite(raw.prizeBank))
       ? Math.max(0, Math.round(raw.prizeBank)) : 0;
     const day = (typeof raw.day === 'number' && raw.day >= 1) ? Math.floor(raw.day) : 1;
-    const slot = (typeof raw.slot === 'string' && timeSlots.includes(raw.slot)) ? raw.slot : timeSlots[0];
+    const weekday = (typeof raw.weekday === 'number' && raw.weekday >= 0 && raw.weekday <= 6)
+      ? Math.floor(raw.weekday) : ((day - 1) % 7);
+    let slot = (typeof raw.slot === 'string' && timeSlots.includes(raw.slot)) ? raw.slot : timeSlots[0];
+    if (rules.skipSaturdayMorning && weekday === 6 && slot === '10:00' && timeSlots.length > 1) {
+      slot = timeSlots[1];
+    }
+    const specialOverride = (typeof raw.specialOverride === 'string' && (raw.specialOverride === 'auto' || Scorer.SPECIAL_ROUNDS[raw.specialOverride]))
+      ? raw.specialOverride : 'auto';
     const roundNumber = (typeof raw.roundNumber === 'number' && raw.roundNumber >= 1) ? Math.floor(raw.roundNumber) : 1;
 
     return {
       players: players,
       prizeBank: prizeBank,
       day: day,
+      weekday: weekday,
       slot: slot,
+      specialOverride: specialOverride,
       roundNumber: roundNumber,
       settings: {
         maxNumber: rules.maxNumber,
@@ -149,6 +325,7 @@
         waIncludeScores: typeof s.waIncludeScores === 'boolean' ? s.waIncludeScores : false,
         timeSlots: timeSlots,
         rules: rules,
+        specialSettings: specialSettings,
         templates: Scorer.normalizeTemplates(s.templates)
       },
       history: Array.isArray(raw.history) ? raw.history : [],

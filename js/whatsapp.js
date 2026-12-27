@@ -35,6 +35,7 @@
   Scorer.buildHebrewWhatsAppMessage = function (state, calc) {
     const t = Scorer.normalizeTemplates(state.settings.templates);
     const rules = Scorer.getActiveRules(state);
+    const sr = Scorer.getSpecialSettings(state);
     const EMOJI_MAP = Scorer.EMOJI_MAP;
     const fmtList = Scorer.formatHebrewList;
     const fill = Scorer.fillTemplate;
@@ -45,45 +46,59 @@
     const absent = records.filter(function (r) { return r.absent; });
     const activeNonImp = active.filter(function (r) { return !r.isImp; });
     const impRec = active.find(function (r) { return r.isImp; }) || null;
+    const specialId = calc.specialId || 'none';
+    const specialMeta = Scorer.SPECIAL_ROUNDS[specialId] || Scorer.SPECIAL_ROUNDS.none;
+    const isExtreme = specialId === 'extreme';
+    const isHunters = specialId === 'hunters';
+    const isBribe = specialId === 'bribe';
+
+    const weekdayMeta = (typeof calc.weekday === 'number' && Scorer.WEEKDAYS[calc.weekday])
+      ? Scorer.WEEKDAYS[calc.weekday] : null;
 
     let impTieNames = Array.isArray(calc.impTieNames) ? calc.impTieNames : [];
-    if (!Array.isArray(calc.impTieNames) && active.length > 0) {
-      const buckets = new Map();
-      active.forEach(function (r) {
-        const d = typeof r.dist === 'number' ? r.dist : Math.abs(r.number - calc.A);
-        if (!buckets.has(d)) buckets.set(d, []);
-        buckets.get(d).push(r);
-      });
-      const sortedD = Array.from(buckets.keys()).sort(function (a, b) { return b - a; });
-      for (let i = 0; i < sortedD.length; i++) {
-        const b = buckets.get(sortedD[i]);
-        if (b.length === 1) break;
-        b.forEach(function (r) { impTieNames.push(r.name); });
-      }
-    }
 
     const lines = [];
     lines.push(t.header || '*תוצאות:*');
     if (state.settings.waIncludeRoundHeader) {
-      lines.push('יום ' + calc.day + ' (' + calc.slot + ') — סיבוב ' + calc.roundNumber);
+      const wdStr = weekdayMeta ? ('יום ' + weekdayMeta.he + ' · ') : '';
+      lines.push(wdStr + 'יום ' + calc.day + ' (' + calc.slot + ') — סיבוב ' + calc.roundNumber);
+    }
+    if (specialId !== 'none') {
+      lines.push('ספיישל: ' + specialMeta.icon + ' *' + specialMeta.he + '*');
     }
     lines.push('');
 
     // Imposter section
     if (impRec) {
       lines.push('אימפוסטר 🗡️: ' + impRec.name);
-      if (impTieNames.length > 0) {
+      if (isHunters && calc.impCaught && Array.isArray(calc.hunterNames) && calc.hunterNames.length > 0) {
+        lines.push(fill(t.hunterCatch, {
+          hunters: fmtList(calc.hunterNames),
+          imp: impRec.name,
+          reward: fmtNum(sr.hunters.reward),
+          fine: fmtNum(sr.hunters.impFine)
+        }));
+      }
+      if (isExtreme) {
+        lines.push('⛰️ אקסטרים: האימפוסטר קיבל +' + fmtNum(sr.extreme.impBonus) + '!');
+      }
+      if (impTieNames.length > 0 && !(isExtreme && sr.extreme.cancelImpTiePenalty)) {
         lines.push(fill(t.impTie, { names: fmtList(impTieNames), penalty: fmtNum(rules.impTiePenalty) }));
       }
-      const proxVictims = rules.impProximityRange > 0
-        ? activeNonImp.filter(function (r) { return Math.abs(impRec.number - r.number) <= rules.impProximityRange; }).map(function (r) { return r.name; })
+      const effProxRange = specialId === 'extraLarge' ? sr.extraLarge.impProximityRange
+        : (specialId === 'extraSmall' ? sr.extraSmall.impProximityRange : rules.impProximityRange);
+      const proxVictims = (effProxRange > 0 && !(isExtreme && sr.extreme.cancelImpProx))
+        ? activeNonImp.filter(function (r) { return Math.abs(impRec.number - r.number) <= effProxRange; }).map(function (r) { return r.name; })
         : [];
       if (proxVictims.length > 0) {
         lines.push(fill(t.impProx, { names: fmtList(proxVictims), imp: impRec.name, penalty: fmtNum(rules.impProximityPenalty) }));
       }
+      if (typeof calc.impPotTaken === 'number' && calc.impPotTaken > 0) {
+        lines.push('💸 האימפוסטר גנב מהקופה: +' + fmtNum(calc.impPotTaken));
+      }
     } else {
-      lines.push('אימפוסטר 🗡️: אין!');
-      if (impTieNames.length > 0) {
+      lines.push('אימפוסטר 🗡️: אין!' + (calc.N === 1 && rules.noImpOnSinglePlayer ? ' (שחקן אחד בלבד)' : ''));
+      if (impTieNames.length > 0 && !(isExtreme && sr.extreme.cancelImpTiePenalty)) {
         lines.push(fill(t.impTie, { names: fmtList(impTieNames), penalty: fmtNum(rules.impTiePenalty) }));
       }
     }
@@ -109,7 +124,10 @@
         return (typeof r.dist === 'number' ? r.dist : Math.abs(r.number - calc.A)) === minDist;
       });
 
-      if (closestActive.length === 1 && !closestActive[0].isImp) {
+      if (isExtreme) {
+        lines.push('⛰️ אקסטרים — הכי קרובים לממוצע הפסידו ' + fmtNum(sr.extreme.closestPenalty) + '-: ' +
+          fmtList(closestActive.map(function (r) { return r.name; })) + '!');
+      } else if (closestActive.length === 1 && !closestActive[0].isImp) {
         lines.push('לכן הכי קרוב: ' + closestActive[0].name + '!');
       } else if (closestActive.length >= 2) {
         lines.push('תיקו על הכי קרוב (' + fmtNum(rules.avgTiePenalty) + '-): ' + fmtList(closestActive.map(function (r) { return r.name; })) + '!');
@@ -119,16 +137,18 @@
     }
 
     // Prize Bank
-    const impWonBank = Boolean(
-      calc.bankPayoutIncludesImp ||
-      (impRec && Array.isArray(calc.bankPayoutWinners) && calc.bankPayoutWinners.includes(impRec.name))
-    );
-    if (calc.bankPayoutType === 'exact' && calc.prizeBankPaid > 0) {
-      const resetSuffix = impWonBank ? ' — אימפוסטר מתאפס והקופה התרוקנה' : '';
-      lines.push('בול בממוצע! ' + fmtList(calc.bankPayoutWinners) + ' לקח את כל הקופה (+' + calc.prizeBankPaid + resetSuffix + ')! 🏦');
-    } else if (calc.bankPayoutType === 'near' && calc.prizeBankPaid > 0) {
-      const resetSuffix = impWonBank ? ' — אימפוסטר מתאפס' : '';
-      lines.push('קרוב לממוצע! ' + fmtList(calc.bankPayoutWinners) + ' לקח חצי מהקופה (+' + calc.prizeBankPaid + resetSuffix + ')! 🏦');
+    if (!isExtreme) {
+      const impWonBank = Boolean(
+        calc.bankPayoutIncludesImp ||
+        (impRec && Array.isArray(calc.bankPayoutWinners) && calc.bankPayoutWinners.includes(impRec.name))
+      );
+      if (calc.bankPayoutType === 'exact' && calc.prizeBankPaid > 0) {
+        const resetSuffix = impWonBank ? ' — אימפוסטר מתאפס והקופה התרוקנה' : '';
+        lines.push('בול בממוצע! ' + fmtList(calc.bankPayoutWinners) + ' לקח את כל הקופה (+' + calc.prizeBankPaid + resetSuffix + ')! 🏦');
+      } else if (calc.bankPayoutType === 'near' && calc.prizeBankPaid > 0) {
+        const resetSuffix = impWonBank ? ' — אימפוסטר מתאפס' : '';
+        lines.push('קרוב לממוצע! ' + fmtList(calc.bankPayoutWinners) + ' לקח חצי מהקופה (+' + calc.prizeBankPaid + resetSuffix + ')! 🏦');
+      }
     }
     if (rules.enablePrizeBank && state.settings.waIncludeBank && typeof calc.prizeBankAfter === 'number') {
       lines.push('- קופה 🏦: ' + calc.prizeBankAfter);
@@ -209,8 +229,54 @@
       }
     }
 
+    if (isBribe && Array.isArray(calc.bribeCollisionEvents) && calc.bribeCollisionEvents.length > 0) {
+      calc.bribeCollisionEvents.forEach(function (ev) {
+        const emU = EMOJI_MAP[ev.emoji] ? EMOJI_MAP[ev.emoji].unicode : ev.emoji;
+        eventLines.push('💰 שוחד בהתנגשות ' + emU + ': ' + ev.winner + ' נתן יותר (' + fmtNum(ev.winnerBribe) + ') וניצל! ' + fmtList(ev.losers) + ' הפסידו.');
+      });
+    }
+
     if (eventLines.length > 0) eventLines.forEach(function (l) { lines.push(l); });
     else lines.push('אין!');
+
+    // Bribe Summary
+    if (isBribe) {
+      const bribers = active.filter(function (r) { return r.bribePaid > 0; });
+      if (bribers.length > 0) {
+        lines.push('');
+        lines.push('- שוחד 💰:');
+        bribers.forEach(function (r) {
+          let ln = '• ' + r.name + ' שילם ' + fmtNum(r.bribePaid);
+          if (r.bribeBlocked > 0) ln += ' (נחסמו ' + fmtNum(r.bribeBlocked) + ' הפסדים)';
+          lines.push(ln);
+        });
+      }
+    }
+
+    // Snitching Summary
+    if (calc.snitchActive && Array.isArray(calc.snitchEvents) && calc.snitchEvents.length > 0) {
+      lines.push('');
+      lines.push('- הלשנות 🕵️:');
+      calc.snitchEvents.forEach(function (ev) {
+        const emU = EMOJI_MAP[ev.emoji] ? EMOJI_MAP[ev.emoji].unicode : ev.emoji;
+        if (ev.hit) {
+          lines.push(fill(t.snitchHit, {
+            snitcher: ev.snitcherName,
+            target: ev.targetName,
+            emoji: emU,
+            amount: fmtNum(ev.amount)
+          }));
+        } else {
+          lines.push(fill(t.snitchMiss, {
+            snitcher: ev.snitcherName,
+            target: ev.targetName,
+            emoji: emU,
+            fee: fmtNum(ev.fee)
+          }));
+        }
+      });
+    }
+
     lines.push('');
 
     // Absent players
@@ -238,11 +304,15 @@
   Scorer.buildDetailedSummary = function (calc) {
     const EMOJI_MAP = Scorer.EMOJI_MAP;
     const remDiv = calc.remDivisor || 3;
+    const wd = (typeof calc.weekday === 'number' && Scorer.WEEKDAYS[calc.weekday])
+      ? Scorer.WEEKDAYS[calc.weekday].shortEn + ' ' : '';
+    const sp = (calc.specialId && calc.specialId !== 'none' && calc.specialLabel) ? (' | ' + calc.specialLabel) : '';
     const lines = [];
-    lines.push('*Day ' + calc.day + ' (' + calc.slot + ') — Round ' + calc.roundNumber + '*');
+    lines.push('*Day ' + calc.day + ' (' + wd + calc.slot + ') — Round ' + calc.roundNumber + sp + '*');
     lines.push('S = ' + calc.S + ' | S%' + remDiv + ' = ' + calc.rem + ' | A = ' + calc.A);
     if (typeof calc.prizeBankAfter === 'number') {
-      lines.push('Prize Bank: ' + calc.prizeBankBefore + ' (+' + calc.roundBankAdded + ', -' + calc.prizeBankPaid + ') → *' + calc.prizeBankAfter + '*');
+      const impPotStr = calc.impPotTaken > 0 ? (', -' + calc.impPotTaken + ' imp') : '';
+      lines.push('Prize Bank: ' + calc.prizeBankBefore + ' (+' + calc.roundBankAdded + ', -' + calc.prizeBankPaid + impPotStr + ') → *' + calc.prizeBankAfter + '*');
     }
     lines.push('');
     calc.records.forEach(function (r) {

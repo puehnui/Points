@@ -209,18 +209,19 @@
   };
 
   Scorer.buildHistoryCsv = function (state) {
-    const rows = [['Round', 'Day', 'Slot', 'Sum', 'Remainder', 'Average', 'PrizeBankAfter', 'Player', 'IsImp', 'Absent', 'Number', 'RemGuess', 'Emoji', 'OldScore', 'NewScore', 'Delta', 'Notes']];
+    const rows = [['Round', 'Day', 'Weekday', 'Slot', 'SpecialRound', 'Sum', 'Remainder', 'Average', 'PrizeBankAfter', 'Player', 'IsImp', 'Absent', 'Number', 'RemGuess', 'Emoji', 'Bribe', 'OldScore', 'NewScore', 'Delta', 'Notes']];
     const escCsv = function (v) {
       const s = String(v == null ? '' : v);
       return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     };
     state.history.slice().reverse().forEach(function (h) {
       (h.records || []).forEach(function (r) {
+        const wdName = (typeof h.weekday === 'number' && Scorer.WEEKDAYS[h.weekday]) ? Scorer.WEEKDAYS[h.weekday].shortEn : '';
         rows.push([
-          h.roundNumber, h.day, h.slot, h.S, h.rem, h.A, h.prizeBankAfter,
+          h.roundNumber, h.day, wdName, h.slot, h.specialId || 'none', h.S, h.rem, h.A, h.prizeBankAfter,
           r.name, r.isImp ? 'YES' : 'NO', r.absent ? 'YES' : 'NO',
           r.absent ? '' : r.number, r.absent ? '' : r.remainder, r.absent ? '' : r.emoji,
-          r.oldScore, r.newScore, r.delta, (r.notes || []).join('; ')
+          r.bribePaid || 0, r.oldScore, r.newScore, r.delta, (r.notes || []).join('; ')
         ]);
       });
     });

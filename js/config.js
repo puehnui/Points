@@ -19,7 +19,35 @@
     '#65a30d', '#ea580c', '#0d9488', '#be123c'
   ];
 
-  // Customizable scoring rules (defaults match the exact standard ruleset)
+  Scorer.WEEKDAYS = [
+    { idx: 0, en: 'Sunday',    shortEn: 'Sun', he: 'ראשון' },
+    { idx: 1, en: 'Monday',    shortEn: 'Mon', he: 'שני' },
+    { idx: 2, en: 'Tuesday',   shortEn: 'Tue', he: 'שלישי' },
+    { idx: 3, en: 'Wednesday', shortEn: 'Wed', he: 'רביעי' },
+    { idx: 4, en: 'Thursday',  shortEn: 'Thu', he: 'חמישי' },
+    { idx: 5, en: 'Friday',    shortEn: 'Fri', he: 'שישי' },
+    { idx: 6, en: 'Saturday',  shortEn: 'Sat', he: 'שבת' }
+  ];
+
+  Scorer.SPECIAL_ROUNDS = {
+    none:       { id: 'none',       icon: '🎲', en: 'Normal Round', he: 'סיבוב רגיל',      dayIdx: null },
+    extraLarge: { id: 'extraLarge', icon: '🫈', en: 'Extra-Large',  he: 'אקסטרה-לארג\'',   dayIdx: 0 },
+    hunters:    { id: 'hunters',    icon: '🙃', en: 'Hunters',      he: 'ציידים',          dayIdx: 1 },
+    extreme:    { id: 'extreme',    icon: '⛰️', en: 'Extreme',      he: 'אקסטרים',         dayIdx: 2 },
+    bribe:      { id: 'bribe',      icon: '💰', en: 'Bribe',        he: 'שוחד',            dayIdx: 3 },
+    extraSmall: { id: 'extraSmall', icon: '👶', en: 'Extra-Small',  he: 'אקסטרה-סמול',     dayIdx: 4 }
+  };
+
+  // Default Sun–Thu 20:00 special round mapping
+  Scorer.WEEKDAY_SPECIAL_MAP = {
+    0: 'extraLarge',
+    1: 'hunters',
+    2: 'extreme',
+    3: 'bribe',
+    4: 'extraSmall'
+  };
+
+  // Customizable core scoring rules
   Scorer.DEFAULT_RULES = {
     maxNumber: 99,
     remainderDivisor: 3,
@@ -37,7 +65,53 @@
     absentPenalty: 10,
     nearAvgRange: 1,
     allowNegativeScores: false,
-    enablePrizeBank: true
+    enablePrizeBank: true,
+    // New core rules
+    noImpOnSinglePlayer: true,
+    impPayoutFromPot: true,
+    impPayoutPotCapMode: 'cap', // 'cap' | 'topup'
+    // Schedule & Snitching
+    skipSaturdayMorning: true,
+    enableSpecialRounds: true,
+    snitchMode: 'morning', // 'morning' (10:00) | 'all' | 'off'
+    snitchFee: 10,
+    snitchStealAmount: 500,
+    snitchCapToBalance: true
+  };
+
+  // Customizable Special Round settings (Sun–Thu 20:00)
+  Scorer.DEFAULT_SPECIAL_SETTINGS = {
+    extraLarge: {
+      maxNumber: 999,
+      impProximityRange: 20,
+      avgBonusMultiplier: 1,
+      nearAvgRange: 1,
+      remainderMultiplier: 1
+    },
+    hunters: {
+      reward: 1500,
+      impFine: 500,
+      jailCancelsImpPayout: true,
+      includeRpsSameEmoji: true
+    },
+    extreme: {
+      closestPenalty: 1000,
+      impBonus: 1000,
+      replacesImpPassive: true,
+      impBonusFromPot: false,
+      cancelImpTiePenalty: true,
+      cancelImpProx: false
+    },
+    bribe: {
+      shieldMultiplier: 2,
+      nonRefundableForImp: true
+    },
+    extraSmall: {
+      maxNumber: 9,
+      impProximityRange: 1,
+      avgBonusMultiplier: 5,
+      nearAvgRange: 0
+    }
   };
 
   Scorer.RULE_PRESETS = {
@@ -53,13 +127,16 @@
       magnetStealAmount: 700,
       magnetMissPenalty: 1000,
       magnetCollisionPenalty: 2000,
-      absentPenalty: 50
+      absentPenalty: 50,
+      snitchFee: 20,
+      snitchStealAmount: 1000
     },
     chaos: {
       ...Scorer.DEFAULT_RULES,
       maxNumber: 999,
       impProximityRange: 10,
-      nearAvgRange: 2
+      nearAvgRange: 2,
+      snitchMode: 'all'
     }
   };
 
@@ -79,7 +156,10 @@
     magnetMiss: '{names} בחר 🧲 אבל לא היה ממי לגנוב ({penalty}-)!',
     magnetCollision: '{names} נדבקו אחד לשני עם 🧲 ({penalty}-)!',
     impTie: 'תיקו על אימפוסטר ({penalty}-): {names}!',
-    impProx: 'קרוב לאימפוסטר ({penalty}-): {names}!'
+    impProx: 'קרוב לאימפוסטר ({penalty}-): {names}!',
+    hunterCatch: '🙃 {hunters} תפסו את האימפוסטר ({imp}) וקיבלו +{reward}! {imp} נכנס לכלא ({fine}- לקופה)!',
+    snitchHit: '🕵️ {snitcher} הלשין על {target} ({emoji}) וגנב +{amount}!',
+    snitchMiss: '🕵️ {snitcher} הלשין על {target} ({emoji}) וטעה ({fee}- לקופה).'
   };
 
   Scorer.EMOJIS = [

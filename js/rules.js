@@ -4,6 +4,7 @@
 
   function getRuleSections(state, lang) {
     const r = Scorer.getActiveRules(state);
+    const sr = Scorer.getSpecialSettings(state);
     const actualSteal = Math.min(r.magnetStealAmount, r.bankSoloBonus);
     const bankKept = Math.max(0, r.bankSoloBonus - actualSteal);
     const impMode = state.settings.impPayoutMode === 'net';
@@ -12,195 +13,209 @@
     const avgBonusLabel = r.avgBonusMultiplier === 1 ? '+A' : ('+' + r.avgBonusMultiplier + '×A');
 
     if (lang === 'he') {
+      const snitchDesc = r.snitchMode === 'all' ? 'בכל הסיבובים' : (r.snitchMode === 'morning' ? 'בסיבובי 10:00 בלבד' : 'כבוי כרגע');
       return [
         {
           id: 'core',
-          title: '1. מהלך סיבוב וחישוב בסיסי',
+          title: '1. מהלך סיבוב, לוח שבועי (13 סיבובים) וחישוב בסיסי',
           open: true,
           bullets: [
-            'בכל סיבוב, כל שחקן פעיל בוחר 3 דברים בסתר: <strong>מספר שלם</strong> בין 0 ל-' + r.maxNumber + ', <strong>ניחוש שארית</strong> (0 עד ' + (r.remainderDivisor - 1) + '), ו<strong>אימוג\'י אחד</strong> מתוך 8.',
-            '<strong>סכום (S):</strong> סכום המספרים של כל השחקנים הפעילים בלבד (נעדרים לא נספרים).',
+            '<strong>לוח שבועי:</strong> סיבובים מתקיימים ב-<strong>10:00 וב-20:00</strong> בכל יום בשבוע' + (r.skipSaturdayMorning ? ' מלבד <strong>שבת ב-10:00</strong> (13 סיבובים בשבוע).' : ' (14 סיבובים בשבוע).'),
+            'בכל סיבוב, כל שחקן פעיל בוחר בסתר: <strong>מספר שלם</strong> (0–' + r.maxNumber + '), <strong>ניחוש שארית</strong> (0 עד ' + (r.remainderDivisor - 1) + '), ו<strong>אימוג\'י אחד</strong> מתוך 8 (+ שדה רביעי בהלשנה או שוחד).',
+            '<strong>סכום (S):</strong> סכום המספרים של השחקנים הפעילים בלבד.',
             '<strong>שארית (R):</strong> <code>S % ' + r.remainderDivisor + '</code>. כל מי שניחש נכון מקבל <strong>+S</strong> נקודות.',
             '<strong>ממוצע (A):</strong> <code>ceil(S / N)</code> — תמיד <strong>מתעגל כלפי מעלה</strong>.',
-            '<strong>מרחק מהממוצע:</strong> <code>|מספר - A|</code>. השחקן היחיד שהכי קרוב ל-A מקבל <strong>' + avgBonusLabel + '</strong> נקודות.',
-            '<strong>תיקו על הכי קרוב:</strong> אם 2 שחקנים או יותר חולקים את המרחק הקטן ביותר, אף אחד לא מקבל ' + avgBonusLabel + ' וכולם מפסידים <strong>-' + fmt(r.avgTiePenalty) + '</strong> (נכנס לקופה).',
-            '<strong>סדר חישוב (לטובת השחקן):</strong> קודם מורידים קנסות → ' + (r.allowNegativeScores ? 'אין רצפת 0 (מותר מינוס)' : 'רצפת 0 (אי אפשר לרדת מתחת ל-0)') + ' → חלוקה ב-2 (עיגול כלפי מעלה) → בסוף מוסיפים בונוסים.'
+            '<strong>מרחק מהממוצע:</strong> <code>|מספר - A|</code>. השחקן היחיד שהכי קרוב ל-A מקבל <strong>' + avgBonusLabel + '</strong>. בתיקו של 2+ הכי קרובים: אף אחד לא מקבל ' + avgBonusLabel + ' וכולם מפסידים <strong>-' + fmt(r.avgTiePenalty) + '</strong> לקופה.',
+            '<strong>סדר חישוב:</strong> קנסות → ' + (r.allowNegativeScores ? 'מותר מינוס' : 'רצפת 0') + ' → חלוקה ב-2 (עיגול למעלה) → בונוסים בסוף.'
           ]
         },
         {
           id: 'imp',
-          title: '2. אימפוסטר (Imp) רטרואקטיבי 🗡️',
+          title: '2. אימפוסטר (Imp) רטרואקטיבי וגניבה מהקופה 🗡️',
           open: true,
           bullets: [
-            'האימפוסטר נקבע <strong>רטרואקטיבית</strong> אחרי חשיפת המספרים: השחקן עם ה<strong>מרחק הגדול ביותר והיחיד</strong> מהממוצע A.',
-            '<strong>תיקו על אימפוסטר:</strong> אם 2 שחקנים או יותר חולקים את המרחק הגדול ביותר, הם <strong>לא</strong> אימפוסטר — כולם מקבלים קנס <strong>-' + fmt(r.impTiePenalty) + '</strong> והאימפוסטר עובר למרחק הגדול הבא שהוא יחיד.',
-            '<strong>אין אימפוסטר:</strong> אם כל השחקנים הפעילים נמצאים בתיקו של מרחקים, אין אימפוסטר בסיבוב הזה.',
-            '<strong>קנס קרבה לאימפוסטר:</strong> ' + (r.impProximityRange > 0 ? 'כל שחקן פעיל (שאינו אימפוסטר) שהמספר שלו במרחק של עד <strong>±' + r.impProximityRange + '</strong> מהמספר של האימפוסטר מפסיד <strong>-' + fmt(r.impProximityPenalty) + '</strong>.' : 'כבוי כרגע בהגדרות.'),
-            '<strong>מהלך האימפוסטר ואיפוס:</strong> האימפוסטר <strong>כן משתתף</strong> בכל חישובי הסיבוב (סכום, ממוצע, התנגשויות אימוג\'ים, אבן-נייר-מספריים, מגנט ואפילו קופה). בסוף הסיבוב הניקוד האישי שלו <strong>מתאפס</strong> לניקוד שלפני הסיבוב — בזמן שכל הנזקים וההשפעות שגרם לאחרים ולקופה <strong>נשארים</strong>!',
-            '<strong>תגמול פסיבי לאימפוסטר:</strong> אחרי האיפוס, האימפוסטר מקבל את הממוצע המעוגל למעלה של הרווחים של שאר השחקנים הפעילים (מצב נוכחי: <strong>' + (impMode ? 'רווח נקי חיובי בסוף הסיבוב' : 'בונוסים חיוביים לפני קנסות') + '</strong>).'
+            '<strong>שחקן אחד בלבד (N = 1):</strong> ' + (r.noImpOnSinglePlayer ? 'אין אימפוסטר בסיבוב — השחקן משחק כרגיל!' : 'השחקן היחיד הופך לאימפוסטר.'),
+            'האימפוסטר הוא השחקן הפעיל עם ה<strong>מרחק הגדול ביותר והיחיד</strong> מהממוצע A. בתיקו על המרחק הגדול ביותר → קנס <strong>-' + fmt(r.impTiePenalty) + '</strong> והאימפוסטר עובר הלאה.',
+            '<strong>קנס קרבה לאימפוסטר:</strong> ' + (r.impProximityRange > 0 ? 'שחקן לא-אימפוסטר בטווח <strong>±' + r.impProximityRange + '</strong> מהמספר של האימפוסטר מפסיד <strong>-' + fmt(r.impProximityPenalty) + '</strong>.' : 'כבוי.'),
+            '<strong>איפוס ותגמול פסיבי:</strong> האימפוסטר משתתף בכל חישובי הסיבוב (והשפעותיו על אחרים ועל הקופה נשארות), ואז מתאפס ומקבל את הממוצע המעוגל למעלה של הרווחים של השאר (' + (impMode ? 'רווח נקי חיובי' : 'בונוסים חיוביים') + ').',
+            '<strong>מקור התגמול של האימפוסטר:</strong> ' + (r.impPayoutFromPot ? 'הכסף שהאימפוסטר מקבל <strong>נגנב ישירות מהקופה (Prize Bank)</strong>! (' + (r.impPayoutPotCapMode === 'cap' ? 'מוגבל למה שיש בקופה בפועל — אם הקופה קטנה מהממוצע, האימפוסטר לוקח רק את מה שבקופה.' : 'מרוקן את הקופה והיתרה נוצרת.') + ')' : 'נוצר כבונוס רגיל (לא מהקופה).')
+          ]
+        },
+        {
+          id: 'snitch',
+          title: '3. הלשנה (Snitching) 🕵️',
+          open: true,
+          bullets: [
+            '<strong>מתי פעיל:</strong> ' + snitchDesc + '.',
+            '<strong>עלות:</strong> תשלום רשות של <strong>' + fmt(r.snitchFee) + '</strong> לקופה (מי שלא רוצה להלשין משאיר ריק).',
+            '<strong>איך זה עובד:</strong> בוחרים שחקן אחר ואימוג\'י שחושבים שהוא יבחר. אם השחקן פעיל ובחר בדיוק באימוג\'י הזה — גונבים ממנו <strong>' + fmt(r.snitchStealAmount) + '</strong> נקודות!',
+            '<strong>תקרת גניבה:</strong> ' + (r.snitchCapToBalance ? 'אפשר לגנוב רק עד מה שיש לקורבן בפועל (אם 2 מלשינים צדקו על אותו קורבן עם ניקוד נמוך, היתרה מתחלקת ביניהם).' : 'גניבה קבועה של +' + fmt(r.snitchStealAmount) + ' / -' + fmt(r.snitchStealAmount) + ' (רצפת 0).')
+          ]
+        },
+        {
+          id: 'specials',
+          title: '4. סיבובים מיוחדים (א׳–ה׳ ב-20:00) ✨',
+          open: true,
+          bullets: [
+            '<strong>1️⃣ 🫈 אקסטרה-לארג\' (ראשון 20:00):</strong> טווח המספרים <strong>0–' + sr.extraLarge.maxNumber + '</strong> | טווח התנקשות אימפוסטר <strong>±' + sr.extraLarge.impProximityRange + '</strong> | מכפיל ממוצע <strong>×' + sr.extraLarge.avgBonusMultiplier + '</strong> | טווח קרוב לממוצע (50% קופה): <strong>' + sr.extraLarge.nearAvgRange + '</strong>.',
+            '<strong>2️⃣ 🙃 ציידים (שני 20:00):</strong> כל מי שמתנגש עם האימפוסטר באימוג\'י לא מפסיד כלום מההתנגשות ומקבל פרס <strong>+' + fmt(sr.hunters.reward) + '</strong>! האימפוסטר נכנס לכלא ונקנס ב-<strong>-' + fmt(sr.hunters.impFine) + '</strong> לקופה' + (sr.hunters.jailCancelsImpPayout ? ' (ומפסיד את התגמול הפסיבי שלו).' : '.'),
+            '<strong>3️⃣ ⛰️ אקסטרים (שלישי 20:00):</strong> הכי קרובים לממוצע מפסידים <strong>-' + fmt(sr.extreme.closestPenalty) + '</strong>, האימפוסטר מרוויח <strong>+' + fmt(sr.extreme.impBonus) + '</strong>, וכל שאר חוקי הממוצע (בונוס ממוצע, קופה על בול/קרוב' + (sr.extreme.cancelImpTiePenalty ? ', קנס תיקו אימפוסטר' : '') + ') מבוטלים לחלוטין מלבד קביעת האימפוסטר.',
+            '<strong>4️⃣ 💰 שוחד (רביעי 20:00):</strong> שדה רביעי לשוחד שיורד מיד בתחילת הסיבוב מהניקוד האישי לקופה לפני החישובים. מגן מהפסדים עד <strong>' + sr.bribe.shieldMultiplier + '×</strong> מגובה השוחד (למשל שוחד 500 מגן עד ' + fmt(500 * sr.bribe.shieldMultiplier) + '). <strong>לא חל על התנגשויות באימוג\'ים</strong> (קבוצת הבנק ומגנט): שם רק מי ששילם שוחד גבוה יותר ניצל (ללא חציה/קנס), והאחרים מפסידים ללא קשר לשוחד שלהם.',
+            '<strong>5️⃣ 👶 אקסטרה-סמול (חמישי 20:00):</strong> טווח המספרים <strong>0–' + sr.extraSmall.maxNumber + '</strong> | טווח התנקשות אימפוסטר <strong>±' + sr.extraSmall.impProximityRange + '</strong> | מכפיל ממוצע <strong>×' + sr.extraSmall.avgBonusMultiplier + '</strong> | טווח קרוב לממוצע: <strong>' + sr.extraSmall.nearAvgRange + '</strong>.'
           ]
         },
         {
           id: 'emojis',
-          title: '3. שמונת האימוג\'ים (3 קבוצות)',
-          open: true,
-          bullets: [
-            '<strong>קבוצת הבנק (😶‍🌫️ עננים, 🎩 כובע, 💀 גולגולת, 🔥 אש):</strong> בחירה יחידה מזכה ב-<strong>+' + fmt(r.bankSoloBonus) + '</strong> (או +' + fmt(bankKept) + ' אם מגנט גנב). התנגשות של 2+ שחקנים על אותו אימוג\'י <strong>חוצה את הניקוד ב-2</strong> (עיגול למעלה, אחרי קנסות). החצי שנאבד נכנס לקופה.',
-            '<strong>אבן · נייר · מספריים (🪨 📃 ✂️):</strong> סמל אחד בלבד (שחקן אחד או יותר על אותו סמל) → כל אחד מקבל <strong>+' + fmt(r.rpsSoloBonus) + '</strong>. שני סמלים → המנצח מנצח (🪨>✂️>📃>🪨): כל מנצח מקבל את <strong>סכום הניקוד הקודם של כל המפסידים</strong>, וכל מפסיד מאבד את <strong>סכום הניקוד הקודם של כל המנצחים</strong> (הפסד זה לא נכנס לקופה). שלושה סמלים (משולש) → כולם מפסידים <strong>-' + fmt(r.rpsTrianglePenalty) + '</strong> לקופה.',
-            '<strong>מגנט (🧲):</strong> מגנט יחיד גונב <strong>' + fmt(actualSteal) + '</strong> מכל זוכה יחיד בקבוצת הבנק (משאיר להם +' + fmt(bankKept) + '). אם אין אף זוכה יחיד בבנק → החטאה (<strong>-' + fmt(r.magnetMissPenalty) + '</strong> לקופה). 2+ מגנטים → התנגשות מגנטים (<strong>-' + fmt(r.magnetCollisionPenalty) + '</strong> לכל אחד, ואין גניבה — זוכי הבנק שומרים על +' + fmt(r.bankSoloBonus) + ').'
-          ]
-        },
-        {
-          id: 'bank',
-          title: '4. הקופה (Prize Bank) ונעדרים 🏦',
+          title: '5. שמונת האימוג\'ים והקופה 🏦',
           open: false,
           bullets: [
-            '<strong>מצב קופה:</strong> ' + (r.enablePrizeBank ? 'פעילה.' : 'כבויה כרגע בהגדרות.'),
-            '<strong>מה נכנס לקופה:</strong> כל הנקודות ש<strong>באמת אבדו</strong> מקנסות, חלוקה ב-2 והיעדרויות (למעט הפסדי אבן-נייר-מספריים שעוברים למנצחים). אם לשחקן היו 300 נק\' וקיבל קנס 1,000-, רק 300 נכנסים לקופה.',
-            '<strong>פגיעה בול בממוצע (מרחק 0):</strong> לוקח <strong>100% מהקופה</strong> (אם יש תיקו, מתחלק שווה עם עיגול למעלה).',
-            '<strong>קרוב לממוצע (מרחק 1' + (r.nearAvgRange > 1 ? ' עד ' + r.nearAvgRange : '') + '):</strong> ' + (r.nearAvgRange > 0 ? 'אם אף אחד לא פגע בול, לוקח <strong>50% מהקופה</strong> (<code>ceil(קופה / 2)</code>).' : 'כבוי כרגע.'),
-            '<strong>תזמון הקופה:</strong> ' + (bankAfter ? 'הפסדי הסיבוב הנוכחי נכנסים לקופה <strong>לפני</strong> החלוקה (מקסימום זכייה).' : 'הזכייה משולמת מהקופה שלפני הסיבוב, ורק אחר כך נכנסים הפסדי הסיבוב.'),
-            '<strong>נעדר (🪦):</strong> לא משתתף בחישוב הסיבוב ומפסיד <strong>-' + fmt(r.absentPenalty) + '</strong> (נכנס לקופה).'
+            '<strong>קבוצת הבנק (😶‍🌫️ 🎩 💀 🔥):</strong> יחיד +' + fmt(r.bankSoloBonus) + ' (+' + fmt(bankKept) + ' מול מגנט). התנגשות → חציה ב-2 (עיגול למעלה) לקופה.',
+            '<strong>אבן · נייר · מספריים (🪨 📃 ✂️):</strong> סמל אחד → +' + fmt(r.rpsSoloBonus) + '. שני סמלים → המנצח לוקח את סכום הניקוד של המפסידים והמפסידים מאבדים את סכום המנצחים (לא נכנס לקופה). שלושה סמלים → -' + fmt(r.rpsTrianglePenalty) + ' לקופה.',
+            '<strong>מגנט (🧲):</strong> יחיד גונב ' + fmt(actualSteal) + ' מכל זוכה יחיד בבנק; בלי זוכי בנק → החטאה -' + fmt(r.magnetMissPenalty) + '. 2+ מגנטים → התנגשות -' + fmt(r.magnetCollisionPenalty) + '.',
+            '<strong>קופה (Prize Bank):</strong> פגיעה בול (d=0) → 100% קופה; קרוב (d≤' + r.nearAvgRange + ') → 50% קופה. תזמון: ' + (bankAfter ? 'הפסדי הסיבוב נכנסים לפני החלוקה.' : 'חלוקה מהיתרה שלפני הסיבוב.'),
+            '<strong>נעדר (🪦):</strong> -' + fmt(r.absentPenalty) + ' לקופה.'
           ]
         },
         {
           id: 'edges',
-          title: '5. מקרי קצה מלאים (Edge Cases) ⚠️',
+          title: '6. מקרי קצה מלאים (Edge Cases) ⚠️',
           open: true,
           edgeCases: [
             {
-              title: 'כולם בתיקו מרחקים (אין אימפוסטר)',
-              body: 'דוגמה: 2 שחקנים בוחרים 10 ו-20 (ממוצע 15, מרחק 5 לשניהם). שניהם חוטפים תיקו אימפוסטר (-' + fmt(r.impTiePenalty) + ') וגם תיקו הכי קרוב (-' + fmt(r.avgTiePenalty) + '), ואין אימפוסטר בסיבוב.'
+              title: 'שחקן אחד בלבד (N = 1)',
+              body: 'אין אימפוסטר! השחקן משחק כרגיל, יכול לזכות בשארית (+S), בממוצע (' + avgBonusLabel + '), בקופה על פגיעה בול, ובאימוג\'י יחיד (+' + fmt(r.bankSoloBonus) + ').'
             },
             {
-              title: 'אימפוסטר פוגע בול / קרוב לממוצע (מרוקן קופה!)',
-              body: 'יכול לקרות אם 2+ שחקנים היו בתיקו רחוק ונשאר שחקן יחיד במרחק 0 או 1 (או שיש רק שחקן אחד פעיל). האימפוסטר עדיין מפעיל את זכיית הקופה (ומרוקן אותה!), ואז הניקוד שלו מתאפס והוא מקבל רק את התגמול הפסיבי. הקופה נשארת מרוקנת.'
+              title: 'אין מספיק כסף בקופה עבור התגמול של האימפוסטר',
+              body: 'האימפוסטר לוקח מהקופה רק אחרי חלוקת בול/קרוב לממוצע. אם הקופה קטנה מהממוצע שמגיע לאימפוסטר (או ריקה), ' + (r.impPayoutPotCapMode === 'cap' ? 'האימפוסטר מקבל רק את מה שנשאר בקופה (והקופה מתאפסת ל-0).' : 'הקופה מתרוקנת ל-0 והיתרה מושלמת.')
             },
             {
-              title: 'אימפוסטר בוחר מגנט (🧲)',
-              body: 'אם האימפוסטר הוא המגנט היחיד, הוא עדיין גונב ' + fmt(actualSteal) + ' מזוכי הבנק היחידים (והם נשארים עם +' + fmt(bankKept) + '), ורק אז הרווח שלו מתאפס. אם יש 2 מגנטים ואחד מהם אימפוסטר, השחקן השני עדיין חוטף -' + fmt(r.magnetCollisionPenalty) + '.'
+              title: 'שוחד: תיקו בגובה השוחד בהתנגשות אימוג\'ים (או 3 מתנגשים)',
+              body: 'רק מי ששילם שוחד גבוה יותר באופן יחיד ניצל מהתנגשות (ללא בונוס +500 — פשוט לא מפסיד). אם שני שחקנים שילמו אותו שוחד בדיוק (למשל 500 מול 500 או 0 מול 0) — שניהם מפסידים!'
             },
             {
-              title: 'אימפוסטר מתנגש באימוג\'י בנק או אבן-נייר-מספריים',
-              body: 'ההתנגשות של האימפוסטר אמיתית לחלוטין עבור שאר השחקנים: היריב בבנק עדיין נחצה ב-2, יריב ב-RPS עדיין מפסיד/מנצח לפי הניקוד הקודם של האימפוסטר, והאימפוסטר יכול ליצור משולש RPS (-' + fmt(r.rpsTrianglePenalty) + '). הפסדי הקנסות/חציה של האימפוסטר לפני האיפוס אפילו נכנסים לקופה.'
+              title: 'שוחד: האימפוסטר שילם שוחד',
+              body: 'השוחד יורד מראש לקופה לפני הסיבוב. ' + (sr.bribe.nonRefundableForImp ? 'כדי למנוע ניצול של שכפול כסף בקופה, השוחד ששולם מראש אינו מוחזר לאימפוסטר באיפוס!' : 'האימפוסטר מתאפס לניקוד שלפני השוחד.')
             },
             {
-              title: 'תיקו על בול בממוצע (d=0) או קרוב לממוצע',
-              body: 'שני שחקנים פוגעים באותו מרחק 0: שניהם מקבלים קנס תיקו הכי קרוב (-' + fmt(r.avgTiePenalty) + '). ' + (bankAfter ? 'הקנס הזה נכנס קודם לקופה, ואז הקופה (כולל הקנס שלהם!) מתחלקת ביניהם (עיגול למעלה)!' : 'הקופה מתחלקת ביניהם מהיתרה שלפני הסיבוב, והקנס נכנס לקופה לאחר מכן.')
+              title: 'שוחד: אבן-נייר-מספריים (RPS) משתמש בניקוד שאחרי השוחד',
+              body: 'מאחר שהשוחד יורד מיד בתחילת הסיבוב לפני כל החישובים, הרווח וההפסד ב-RPS מחושבים לפי הניקוד שאחרי הורדת השוחד (והשוחד מגן גם מהפסדי RPS ומהלשנה!).'
             },
             {
-              title: 'קנס + חציה ב-2 באותו סיבוב',
-              body: 'קודם מורידים את הקנסות (עם רצפת 0), ורק אז חוצים ב-2 (עיגול למעלה), ובונוסים נוספים בסוף. דוגמה: 1,000 נק\' עם קנס 500- והתנגשות 💀 → 1,000-500=500 → חלוקה ב-2 = 250 (750 נכנסו לקופה).'
+              title: 'ציידים (🙃): תפיסת האימפוסטר בבנק, מגנט או RPS',
+              body: 'אם שחקן אחד או יותר בוחרים באותו אימוג\'י כמו האימפוסטר, כולם מקבלים +' + fmt(sr.hunters.reward) + ' ולא מפסידים כלום מההתנגשות. האימפוסטר נכנס לכלא ומשלם -' + fmt(sr.hunters.impFine) + ' לקופה (במקום הפסדי טרום-איפוס).'
             },
             {
-              title: 'הפסד RPS + קנס קופה כשנגמר הניקוד',
-              body: 'אם שחקן מאבד את כל הניקוד שלו (מגיע ל-0) בגלל שילוב של הפסד RPS וקנס קופה, ההפסד של RPS מקבל קדימות ורק העודף שמעבר להפסד ה-RPS נכנס לקופה.'
+              title: 'אקסטרים (⛰️): תיקו על הכי קרוב לממוצע (אין קנס כפול!)',
+              body: 'באקסטרים, גם שחקן יחיד הכי קרוב וגם 2+ שחקנים בתיקו הכי קרוב מפסידים בדיוק -' + fmt(sr.extreme.closestPenalty) + ' (לא קנס כפול), ובול/קרוב לממוצע לא מזכים בקופה.'
             },
             {
-              title: 'רק שחקן אחד פעיל (N = 1) או כולם נעדרים (N = 0)',
-              body: 'במצב N=1, השחקן היחיד הוא אוטומטית האימפוסטר, ואין שחקנים אחרים (K=0), ולכן בסוף האיפוס הוא מקבל +0. במצב N=0, כולם מפסידים -' + fmt(r.absentPenalty) + ' לקופה ואין אימפוסטר.'
-            },
-            {
-              title: 'עיגול למעלה בכל מקום (Always Ceil)',
-              body: 'כל חלוקה במשחק מתעגלת כלפי מעלה: ממוצע A, חלוקה ב-2, חצי קופה, פיצול קופה בין זוכים, ותגמול אימפוסטר.'
+              title: 'הלשנה + שוחד באותו סיבוב / הלשנה על שחקן עם 0 נקודות / הלשנה על האימפוסטר',
+              body: 'עמלת הלשנה (' + fmt(r.snitchFee) + ') נגבית מראש לקופה ואינה מוחזרת על ידי שוחד. מותר להלשין על האימפוסטר (והמלשין מרוויח כרגיל). אי אפשר להלשין על עצמך, והלשנה על נעדר נחשבת החטאה.'
             }
           ]
         }
       ];
     }
 
-    // English version
+    const snitchDescEn = r.snitchMode === 'all' ? 'All rounds' : (r.snitchMode === 'morning' ? '10:00 rounds only' : 'Disabled');
     return [
       {
         id: 'core',
-        title: '1. Core Round Flow & Math',
+        title: '1. Core Round Flow & Weekly Schedule (13 Rounds/Week)',
         open: true,
         bullets: [
-          'Each round, every active player secretly picks 3 things: an <strong>integer</strong> from 0 to ' + r.maxNumber + ', a <strong>Remainder Guess</strong> (0 to ' + (r.remainderDivisor - 1) + '), and <strong>1 of 8 Emojis</strong>.',
-          '<strong>Sum (S):</strong> Total of all active players\' numbers (absent players excluded).',
-          '<strong>Remainder (R):</strong> <code>S % ' + r.remainderDivisor + '</code>. Every active player who guessed R gets <strong>+S</strong> points.',
-          '<strong>Average (A):</strong> <code>ceil(S / N)</code> — always <strong>rounded UP</strong>.',
-          '<strong>Closest to Average:</strong> Distance is <code>|number - A|</code>. The uniquely closest active player gets <strong>' + avgBonusLabel + '</strong> points.',
-          '<strong>Closest Tie:</strong> If 2+ active players share the minimum distance, NOBODY gets ' + avgBonusLabel + ' and all tied closest players lose <strong>-' + fmt(r.avgTiePenalty) + '</strong> (to Prize Bank).',
-          '<strong>Order of Operations (Player-Favorable):</strong> Penalties first → ' + (r.allowNegativeScores ? 'No 0 floor (negative allowed)' : '0-point floor (cannot go negative)') + ' → Halving (<code>ceil(score/2)</code>) → Bonuses added last.'
+          '<strong>Weekly Schedule:</strong> Rounds run at <strong>10:00 and 20:00</strong> every day' + (r.skipSaturdayMorning ? ' except <strong>Saturday at 10:00</strong> (13 rounds/week).' : ' (14 rounds/week).'),
+          'Each round, every active player picks an <strong>integer</strong> (0–' + r.maxNumber + '), a <strong>Remainder Guess</strong> (0 to ' + (r.remainderDivisor - 1) + '), and <strong>1 of 8 Emojis</strong> (+ optional Snitch or Bribe field when active).',
+          '<strong>Sum (S):</strong> Sum of all active players\' numbers. <strong>Remainder (R):</strong> <code>S % ' + r.remainderDivisor + '</code> → correct guess earns <strong>+S</strong>.',
+          '<strong>Average (A):</strong> <code>ceil(S / N)</code> (always rounded UP). Distance = <code>|num - A|</code>.',
+          '<strong>Closest to Average:</strong> Uniquely closest earns <strong>' + avgBonusLabel + '</strong>. On a 2+ tie: nobody earns ' + avgBonusLabel + ' and all tied closest lose <strong>-' + fmt(r.avgTiePenalty) + '</strong> (to Prize Bank).',
+          '<strong>Order of Operations:</strong> Upfront fees/bribes → Penalties & Bribe Shield → ' + (r.allowNegativeScores ? 'Negative allowed' : '0 floor') + ' → Halving (<code>ceil(score/2)</code>) → Bonuses last.'
         ]
       },
       {
         id: 'imp',
-        title: '2. Retroactive Imposter (Imp) 🗡️',
+        title: '2. Retroactive Impostor (Imp) & Pot Payout 🗡️',
         open: true,
         bullets: [
-          'The Imp is determined <strong>retroactively</strong> after numbers are revealed: the active player with the <strong>uniquely largest distance</strong> from Average A.',
-          '<strong>Imp Tie Rule:</strong> If 2+ active players tie for the farthest distance, they are NOT the Imp — all tied farthest players lose <strong>-' + fmt(r.impTiePenalty) + '</strong> (to Prize Bank), and the Imp check passes down to the next farthest unique distance.',
-          '<strong>No Imp:</strong> If all active players are tied in distance buckets, there is no Imp this round.',
-          '<strong>Imp Proximity Penalty:</strong> ' + (r.impProximityRange > 0 ? 'Any active non-Imp player within <strong>±' + r.impProximityRange + '</strong> of the Imp\'s number loses <strong>-' + fmt(r.impProximityPenalty) + '</strong>.' : 'Currently disabled in settings.'),
-          '<strong>Imp Plays Normally, Then Resets:</strong> During the round, the Imp participates in everything (Sum, Avg, collisions, RPS, Magnet, and even Prize Bank hits). At the end of the round, the Imp\'s own score <strong>resets</strong> back to their pre-round score — while every effect they caused on other players and the Prize Bank <strong>stays</strong>!',
-          '<strong>Imp Passive Payout:</strong> After resetting, the Imp gains the rounded-up average of all other active players\' gains (current mode: <strong>' + (impMode ? 'net positive round change' : 'positive bonuses before penalties') + '</strong>).'
+          '<strong>Single Player (N = 1):</strong> ' + (r.noImpOnSinglePlayer ? 'There is NO Impostor — the sole player scores normally!' : 'Sole player becomes Imp.'),
+          '<strong>Selection:</strong> Active player with the <strong>uniquely largest distance</strong> from A. Ties at farthest distance lose <strong>-' + fmt(r.impTiePenalty) + '</strong> and pass Imp down.',
+          '<strong>Imp Proximity:</strong> ' + (r.impProximityRange > 0 ? 'Non-Imp active players within <strong>±' + r.impProximityRange + '</strong> of Imp\'s number lose <strong>-' + fmt(r.impProximityPenalty) + '</strong>.' : 'Disabled.'),
+          '<strong>Reset & Passive Payout:</strong> Imp participates normally (all effects on others & pot persist), then resets and earns the rounded-up average of other active players\' gains (' + (impMode ? 'net positive gains' : 'positive bonuses') + ').',
+          '<strong>Paid from the Pot:</strong> ' + (r.impPayoutFromPot ? 'Imp\'s passive payout is <strong>stolen directly from the Prize Bank</strong>! (' + (r.impPayoutPotCapMode === 'cap' ? 'Capped to available pot — if pot is lower, Imp only steals what is in the pot.' : 'Drains pot first, remainder minted.') + ')' : 'Minted directly (not taken from pot).')
+        ]
+      },
+      {
+        id: 'snitch',
+        title: '3. Snitching (4th Field) 🕵️',
+        open: true,
+        bullets: [
+          '<strong>Active When:</strong> ' + snitchDescEn + ' (configurable in Settings).',
+          '<strong>Optional Fee:</strong> Leave blank to skip, or pay <strong>' + fmt(r.snitchFee) + '</strong> upfront to the pot to name another player + emoji.',
+          '<strong>Reward:</strong> If that player is active and picked that exact emoji, steal <strong>' + fmt(r.snitchStealAmount) + '</strong> from them!',
+          '<strong>Balance Cap:</strong> ' + (r.snitchCapToBalance ? 'Capped to the target\'s available post-fee balance (split evenly if multiple players snitch on the same low-score target).' : 'Flat +' + fmt(r.snitchStealAmount) + ' / -' + fmt(r.snitchStealAmount) + ' (subject to 0 floor).')
+        ]
+      },
+      {
+        id: 'specials',
+        title: '4. Weekly Special Rounds (Sun–Thu at 20:00) ✨',
+        open: true,
+        bullets: [
+          '<strong>1️⃣ 🫈 Extra-Large (Sun 20:00):</strong> Range <strong>0–' + sr.extraLarge.maxNumber + '</strong> | Imp Proximity <strong>±' + sr.extraLarge.impProximityRange + '</strong> | Avg Multiplier <strong>×' + sr.extraLarge.avgBonusMultiplier + '</strong> | Near-Avg Bank Dist <strong>' + sr.extraLarge.nearAvgRange + '</strong>.',
+          '<strong>2️⃣ 🙃 Hunters (Mon 20:00):</strong> Anyone colliding with the Imp on emojis loses NOTHING from the collision and wins <strong>+' + fmt(sr.hunters.reward) + '</strong>! The Imp goes to jail and is fined <strong>-' + fmt(sr.hunters.impFine) + '</strong> to the Bank' + (sr.hunters.jailCancelsImpPayout ? ' (passive payout canceled in jail).' : '.'),
+          '<strong>3️⃣ ⛰️ Extreme (Tue 20:00):</strong> Closest player(s) to Average lose <strong>-' + fmt(sr.extreme.closestPenalty) + '</strong>, Imp earns <strong>+' + fmt(sr.extreme.impBonus) + '</strong>, and ALL other average rules (Avg bonus, Exact/Near Avg Bank payouts' + (sr.extreme.cancelImpTiePenalty ? ', Imp Tie penalty' : '') + ') are canceled except determining the Imp.',
+          '<strong>4️⃣ 💰 Bribe (Wed 20:00):</strong> Optional upfront bribe deducted from your score into the pot BEFORE calculations. Protects against losses up to <strong>' + sr.bribe.shieldMultiplier + '×</strong> your bribe (e.g. bribe 500 blocks up to ' + fmt(500 * sr.bribe.shieldMultiplier) + '). <strong>Does NOT apply to emoji collisions</strong> (Bank of 4 & Magnet): the colliding player with the strictly highest bribe loses nothing (not halved/fined), while all others lose regardless of their bribe.',
+          '<strong>5️⃣ 👶 Extra-Small (Thu 20:00):</strong> Range <strong>0–' + sr.extraSmall.maxNumber + '</strong> | Imp Proximity <strong>±' + sr.extraSmall.impProximityRange + '</strong> | Avg Multiplier <strong>×' + sr.extraSmall.avgBonusMultiplier + '</strong> | Near-Avg Bank Dist <strong>' + sr.extraSmall.nearAvgRange + '</strong>.'
         ]
       },
       {
         id: 'emojis',
-        title: '3. The 8 Emojis (3 Groups)',
-        open: true,
-        bullets: [
-          '<strong>Bank of 4 (😶‍🌫️ Clouds, 🎩 Top Hat, 💀 Skull, 🔥 Fire):</strong> Solo pick earns <strong>+' + fmt(r.bankSoloBonus) + '</strong> (or +' + fmt(bankKept) + ' if stolen by a solo Magnet). Collision (2+ active players on the same Bank emoji) <strong>halves</strong> their score (<code>ceil(postPenalty / 2)</code>), with the lost half going to the Prize Bank.',
-          '<strong>Rock · Paper · Scissors (🪨 📃 ✂️):</strong> 1 unique symbol played → everyone on it gets <strong>+' + fmt(r.rpsSoloBonus) + '</strong>. 2 symbols → standard beats (🪨>✂️>📃>🪨): each winner gains the <strong>sum of all losers\' pre-round scores</strong>, and each loser loses the <strong>sum of all winners\' pre-round scores</strong> (RPS losses do NOT enter the Prize Bank). 3 symbols (Triangle) → all RPS players lose <strong>-' + fmt(r.rpsTrianglePenalty) + '</strong> to the Prize Bank.',
-          '<strong>Magnet (🧲):</strong> Solo Magnet steals <strong>' + fmt(actualSteal) + '</strong> from every solo Bank winner (leaving them +' + fmt(bankKept) + '). Solo Magnet with zero solo Bank winners → Magnet Miss (<strong>-' + fmt(r.magnetMissPenalty) + '</strong> to Bank). 2+ Magnets → Magnet Collision (<strong>-' + fmt(r.magnetCollisionPenalty) + '</strong> each, no steal — solo Bank winners keep full +' + fmt(r.bankSoloBonus) + ').'
-        ]
-      },
-      {
-        id: 'bank',
-        title: '4. Prize Bank & Absences 🏦',
+        title: '5. Emojis, Prize Bank & Absences 🏦',
         open: false,
         bullets: [
-          '<strong>Bank Status:</strong> ' + (r.enablePrizeBank ? 'Enabled.' : 'Currently disabled in settings.'),
-          '<strong>What Feeds the Bank:</strong> Actual points lost by players from penalties, halving, and absences (excluding RPS losses). If a player with 300 pts gets -1,000, only 300 actual pts enter the Bank.',
-          '<strong>Exact Average Hit (dist = 0):</strong> Wins <strong>100%</strong> of the available Prize Bank (split with ceiling division on ties).',
-          '<strong>Near Average Hit (dist ≤ ' + r.nearAvgRange + '):</strong> ' + (r.nearAvgRange > 0 ? 'If nobody hits exact 0, wins <strong>50%</strong> (<code>ceil(Bank / 2)</code>) of the available Prize Bank.' : 'Currently disabled.'),
-          '<strong>Payout Timing:</strong> ' + (bankAfter ? 'Current round losses enter the Bank <strong>before</strong> payouts are calculated ("get most possible").' : 'Payouts come from pre-round Bank first, then current round losses are added.'),
-          '<strong>Absent (🪦):</strong> Excluded from N, S, A, Imp, and Emoji resolution; loses <strong>-' + fmt(r.absentPenalty) + '</strong> (actual loss goes to Bank).'
+          '<strong>Bank of 4 (😶‍🌫️ 🎩 💀 🔥):</strong> Solo +' + fmt(r.bankSoloBonus) + ' (+' + fmt(bankKept) + ' if Magnet steals). Collision halves score (<code>ceil(postPenalty/2)</code>) into Bank.',
+          '<strong>RPS (🪨 📃 ✂️):</strong> 1 symbol → +' + fmt(r.rpsSoloBonus) + '. 2 symbols → winners gain sum of losers\' working scores; losers lose sum of winners\' working scores (not to Bank). 3 symbols → -' + fmt(r.rpsTrianglePenalty) + ' to Bank.',
+          '<strong>Magnet (🧲):</strong> Solo steals ' + fmt(actualSteal) + ' per solo Bank winner; 0 targets → Miss -' + fmt(r.magnetMissPenalty) + '. 2+ Magnets → Collision -' + fmt(r.magnetCollisionPenalty) + '.',
+          '<strong>Prize Bank:</strong> Exact Avg (d=0) takes 100%; Near Avg (d≤' + r.nearAvgRange + ') takes 50%. Timing: ' + (bankAfter ? 'Round losses enter Bank before payouts.' : 'Pre-round Bank pays first.'),
+          '<strong>Absent (🪦):</strong> Excluded from round; loses -' + fmt(r.absentPenalty) + ' to Bank.'
         ]
       },
       {
         id: 'edges',
-        title: '5. Complete Edge Cases Reference ⚠️',
+        title: '6. Complete Edge Cases Reference ⚠️',
         open: true,
         edgeCases: [
           {
-            title: 'All Active Players Tied in Distance (No Imp)',
-            body: 'Example: 2 players pick 10 & 20 (A=15, both dist=5), or 4 players pick 10, 10, 20, 20. Every player suffers Imp Tie (-' + fmt(r.impTiePenalty) + ') AND Closest Tie (-' + fmt(r.avgTiePenalty) + ') if at minDist. No Imp is assigned.'
+            title: 'Only 1 Active Player (N = 1)',
+            body: 'No Impostor is assigned! The sole player scores normally (Remainder +S, Closest ' + avgBonusLabel + ', Exact Avg Bank if pot > 0, and solo Emoji).'
           },
           {
-            title: 'Imp Hits Exact (d=0) or Near Average (Drains the Bank!)',
-            body: 'Possible when 2+ players tie farthest away leaving 1 player at d=0/1, or when N=1. The Imp STILL triggers the Bank payout (emptying/halving the Bank!), then the Imp\'s own score resets to oldScore and receives only their passive payout. The Bank remains drained.'
+            title: 'Pot Smaller Than Imp Passive Payout',
+            body: 'Exact/Near Avg payouts resolve before Imp steals from the pot. If remaining pot < Imp average, ' + (r.impPayoutPotCapMode === 'cap' ? 'Imp payout is capped to the remaining pot (draining it to 0).' : 'pot drains to 0 and remainder is minted.')
           },
           {
-            title: 'Imp Plays Magnet (🧲)',
-            body: 'If the Imp is a solo Magnet, solo Bank winners STILL lose ' + fmt(actualSteal) + ' (receiving only +' + fmt(bankKept) + '), even though the Imp\'s stolen points reset at the end of the turn. If the Imp collides with another Magnet, the other Magnet STILL gets -' + fmt(r.magnetCollisionPenalty) + '.'
+            title: 'Bribe: Tied Highest Bribe in Emoji Collision (or 3-Way Collision)',
+            body: 'Only a strictly unique highest briber avoids the collision loss (and does NOT get solo +500). If 2+ colliding players tie for highest bribe (e.g. 500 vs 500, or 0 vs 0), ALL colliding players lose regardless of their bribe shield.'
           },
           {
-            title: 'Imp Collides in Bank or Plays RPS',
-            body: 'Imp\'s interactions with other players stay permanent: Bank partners still get halved, RPS opponents still win/lose using the Imp\'s pre-round score, and an Imp can complete a 3-way RPS Triangle (-' + fmt(r.rpsTrianglePenalty) + '). Any pre-reset penalty/halving loss the Imp took also feeds the Prize Bank.'
+            title: 'Bribe: Impostor Pays a Bribe (Anti-Exploit)',
+            body: 'Upfront bribes enter the pot before calculations. ' + (sr.bribe.nonRefundableForImp ? 'Even when the Imp resets at turn end, their upfront bribe is NOT refunded (preventing an infinite pot-duplication exploit).' : 'Imp resets to pre-bribe score.')
           },
           {
-            title: 'Multiple Players Tie for Exact (d=0) or Near Average',
-            body: 'Tied hitters suffer Closest Tie (-' + fmt(r.avgTiePenalty) + '), and split the Bank payout using ceiling division (ceil(payout / winners)). ' + (bankAfter ? 'Under default timing, their tie penalty enters the Bank BEFORE they split it!' : 'Under beforeLosses timing, they split the pre-round Bank first.')
+            title: 'Bribe: Shield Priority & Pre-Round Deductions',
+            body: 'Bribe is deducted before RPS pre-round score snapshots. Bribe shield blocks Bank penalties first, then direct player losses (RPS / Snitch), and NEVER blocks emoji collisions or refunds voluntary Snitch fees.'
           },
           {
-            title: 'Bank Penalty + Halving in the Same Round',
-            body: 'Penalties apply first (floored at 0 unless negative scores are enabled), then the remainder is halved rounded up, and bonuses are added last. Example: 1,000 pts with -500 Imp Prox + 💀 Collision → 1,000-500=500 → /2 = 250 (750 added to Bank).'
+            title: 'Hunters: Multiple Hunters, Magnet/RPS Collisions & Jail Fine',
+            body: 'If 2+ non-Imp players collide with the Imp on the same emoji, ALL of them win +' + fmt(sr.hunters.reward) + ' and lose nothing from the collision. Caught Imp pays only the -' + fmt(sr.hunters.impFine) + ' jail fine to the Bank (no double-charge from pre-reset penalties) and ' + (sr.hunters.jailCancelsImpPayout ? 'gets no passive payout.' : 'still gets passive payout.')
           },
           {
-            title: 'RPS Loss + Bank Penalty Exceeding Current Score',
-            body: 'If a player hits the 0 floor from combined RPS Loss and Bank penalties, RPS loss takes priority out of actual points lost: bankContrib = max(0, actualLost - rpsLoss).'
+            title: 'Extreme: Closest Tie, All-Tied No-Imp, and Imp as Closest',
+            body: 'Both solo closest and tied closest lose exactly -' + fmt(sr.extreme.closestPenalty) + ' (never double-penalized). Exact & Near Avg Bank payouts are canceled. If 2+ tie farthest leaving 1 player at minDist as Imp, that player resets and earns the Extreme Imp bonus.'
           },
           {
-            title: 'Single Active Player (N = 1) or All Absent (N = 0)',
-            body: 'If N=1, the sole active player has the unique largest distance and becomes Imp with K=0 non-Imp players → +0 passive payout after reset. If N=0, everyone loses -' + fmt(r.absentPenalty) + ' to Bank with no Imp.'
-          },
-          {
-            title: 'Ceiling Rounding Everywhere',
-            body: 'Every division rounds UP to favor points: Average A = ceil(S/N), Halving = ceil(score/2), Near-Avg Half Bank = ceil(Bank/2), Split Bank = ceil(payout/winners), and Imp Payout = ceil(sum/K).'
+            title: 'Snitching: Self-Snitch, Absent Target, Multiple Snitchers & Imp',
+            body: 'Self-snitching is blocked. Snitching on an absent player still costs the ' + fmt(r.snitchFee) + ' fee and misses. Snitching on the Imp works normally for the snitcher. If multiple players snitch on the same low-balance target (with balance cap on), the target\'s available score is split evenly.'
           }
         ]
       }
@@ -241,9 +256,7 @@
 
       if (bullets.length > 0) {
         html += '<ul class="rule-list">';
-        bullets.forEach(function (b) {
-          html += '<li>' + b + '</li>';
-        });
+        bullets.forEach(function (b) { html += '<li>' + b + '</li>'; });
         html += '</ul>';
       }
 
@@ -276,12 +289,8 @@
     lines.push('');
     sections.forEach(function (sec) {
       lines.push('*' + sec.title + '*');
-      (sec.bullets || []).forEach(function (b) {
-        lines.push('• ' + stripTags(b));
-      });
-      (sec.edgeCases || []).forEach(function (ec) {
-        lines.push('⚠️ *' + ec.title + ':* ' + ec.body);
-      });
+      (sec.bullets || []).forEach(function (b) { lines.push('• ' + stripTags(b)); });
+      (sec.edgeCases || []).forEach(function (ec) { lines.push('⚠️ *' + ec.title + ':* ' + ec.body); });
       lines.push('');
     });
     return lines.join('\n').trim();
