@@ -108,10 +108,11 @@
     // Exact / Near Avg Prize Bank Payout
     if (!isExtreme && rules.enablePrizeBank && calc.bankPayoutType && Array.isArray(calc.bankPayoutWinners) && calc.bankPayoutWinners.length > 0) {
       const share = calc.prizeBankPaid > 0 ? Math.ceil(calc.prizeBankPaid / calc.bankPayoutWinners.length) : 0;
+      const wonVerb = calc.bankPayoutWinners.length === 1 ? 'זכה' : 'זכו';
       if (calc.bankPayoutType === 'exact') {
-        out.push('• קופה — בול בממוצע (מרחק 0): ' + fmtList(calc.bankPayoutWinners) + (calc.prizeBankPaid > 0 ? (' זכו ב-100% מהקופה (' + fmtNum(calc.prizeBankPaid) + (calc.bankPayoutWinners.length > 1 ? ', ' + fmtNum(share) + ' לכל אחד' : '') + ').') : ' (הקופה הייתה 0).'));
+        out.push('• קופה — בול בממוצע (מרחק 0): ' + fmtList(calc.bankPayoutWinners) + (calc.prizeBankPaid > 0 ? (' ' + wonVerb + ' ב-100% מהקופה (' + fmtNum(calc.prizeBankPaid) + (calc.bankPayoutWinners.length > 1 ? ', ' + fmtNum(share) + ' לכל אחד' : '') + ').') : ' (הקופה הייתה 0).'));
       } else if (calc.bankPayoutType === 'near') {
-        out.push('• קופה — קרוב לממוצע (מרחק ≤' + effNearRange + '): ' + fmtList(calc.bankPayoutWinners) + (calc.prizeBankPaid > 0 ? (' זכו ב-50% מהקופה (' + fmtNum(calc.prizeBankPaid) + (calc.bankPayoutWinners.length > 1 ? ', ' + fmtNum(share) + ' לכל אחד' : '') + ').') : ' (הקופה הייתה 0).'));
+        out.push('• קופה — קרוב לממוצע (מרחק ≤' + effNearRange + '): ' + fmtList(calc.bankPayoutWinners) + (calc.prizeBankPaid > 0 ? (' ' + wonVerb + ' ב-50% מהקופה (' + fmtNum(calc.prizeBankPaid) + (calc.bankPayoutWinners.length > 1 ? ', ' + fmtNum(share) + ' לכל אחד' : '') + ').') : ' (הקופה הייתה 0).'));
       }
     }
 
@@ -124,9 +125,10 @@
       if (effProxRange > 0 && !(isExtreme && sr.extreme.cancelImpProx)) {
         const proxList = activeNonImp.filter(function (r) { return Math.abs(impRec.number - r.number) <= effProxRange; });
         if (proxList.length > 0) {
+          const lostVerb = proxList.length === 1 ? 'הפסיד' : 'הפסידו';
           out.push('• קרבת אימפוסטר (±' + effProxRange + ' מ-' + impRec.number + '): ' +
             fmtList(proxList.map(function (r) { return r.name + ' (' + r.number + ', הפרש ' + Math.abs(impRec.number - r.number) + ')'; })) +
-            ' הפסידו ' + fmtNum(rules.impProximityPenalty) + '-.');
+            ' ' + lostVerb + ' ' + fmtNum(rules.impProximityPenalty) + '-.');
         }
       }
       if (isHunters && calc.impCaught && Array.isArray(calc.hunterNames) && calc.hunterNames.length > 0) {
@@ -575,10 +577,10 @@
       });
     }
 
-    // Optional detailed special interactions & numbers breakdown (at very end under WhatsApp spacing)
+    // Optional detailed special interactions & numbers breakdown (at very end, collapsed behind WhatsApp "Read more")
     if (state.settings.waIncludeInteractions) {
-      lines.push(' ');
       lines.push('');
+      lines.push('\u200F'.repeat(4000));
       lines.push('');
       buildSpecialInteractionsLines(state, calc).forEach(function (ln) {
         lines.push(ln);
