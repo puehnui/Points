@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WhatsApp Points Scorer</title>
-  <link rel="stylesheet" href="css/styles.css?v=5">
+  <link rel="stylesheet" href="css/styles.css?v=6">
 </head>
 <body>
   <div class="container">
@@ -718,13 +718,13 @@
             </div>
             <div>
               <label class="field-label" for="tpl_snitchHit">Snitch Hit (🕵️)</label>
-              <input type="text" id="tpl_snitchHit" class="rtl-input" data-tpl="snitchHit" value="🕵️ {snitcher} הלשין על {target} ({emoji}) וגנב +{amount}!" placeholder="🕵️ {snitcher} הלשין על {target} ({emoji}) וגנב +{amount}!">
+              <input type="text" id="tpl_snitchHit" class="rtl-input" data-tpl="snitchHit" value="{snitcher} הלשין בהצלחה על {target} {emoji}!" placeholder="{snitcher} הלשין בהצלחה על {target} {emoji}!">
               <div class="tpl-hint">Placeholders: {snitcher}, {target}, {emoji}, {amount}</div>
             </div>
             <div>
               <label class="field-label" for="tpl_snitchMiss">Snitch Miss (🕵️)</label>
-              <input type="text" id="tpl_snitchMiss" class="rtl-input" data-tpl="snitchMiss" value="🕵️ {snitcher} הלשין על {target} ({emoji}) וטעה ({fee}- לקופה)." placeholder="🕵️ {snitcher} הלשין על {target} ({emoji}) וטעה ({fee}- לקופה).">
-              <div class="tpl-hint">Placeholders: {snitcher}, {target}, {emoji}, {fee}</div>
+              <input type="text" id="tpl_snitchMiss" class="rtl-input" data-tpl="snitchMiss" value="{names} הלשינו וטעו ({totalFee} לקופה)" placeholder="{names} הלשינו וטעו ({totalFee} לקופה)">
+              <div class="tpl-hint">Placeholders: {names}, {totalFee} (grouped) or {snitcher}, {target}, {emoji}, {fee} (per player)</div>
             </div>
 
             <div class="row-inline">
@@ -758,13 +758,13 @@
     </section>
   </div>
 
-  <script src="js/config.js?v=5"></script>
-  <script src="js/state.js?v=5"></script>
-  <script src="js/engine.js?v=5"></script>
-  <script src="js/whatsapp.js?v=5"></script>
-  <script src="js/rules.js?v=5"></script>
-  <script src="js/stats.js?v=5"></script>
-  <script src="js/sync.js?v=5"></script>
-  <script src="js/app.js?v=5"></script>
+  <script src="js/config.js?v=6"></script>
+  <script src="js/state.js?v=6"></script>
+  <script src="js/engine.js?v=6"></script>
+  <script src="js/whatsapp.js?v=6"></script>
+  <script src="js/rules.js?v=6"></script>
+  <script src="js/stats.js?v=6"></script>
+  <script src="js/sync.js?v=6"></script>
+  <script src="js/app.js?v=6"></script>
 </body>
 </html>
