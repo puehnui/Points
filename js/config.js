@@ -159,8 +159,8 @@
     impTie: 'תיקו על אימפוסטר ({penalty}-): {names}!',
     impProx: 'קרוב לאימפוסטר ({penalty}-): {names}!',
     hunterCatch: '🙃 {hunters} תפסו את האימפוסטר ({imp}) וקיבלו +{reward}! {imp} נכנס לכלא ({fine}- לקופה)!',
-    snitchHit: '🕵️ {snitcher} הלשין על {target} ({emoji}) וגנב +{amount}!',
-    snitchMiss: '🕵️ {snitcher} הלשין על {target} ({emoji}) וטעה ({fee}- לקופה).'
+    snitchHit: '{snitcher} הלשין בהצלחה על {target} {emoji}!',
+    snitchMiss: '{names} הלשינו וטעו ({totalFee} לקופה)'
   };
 
   Scorer.EMOJIS = [

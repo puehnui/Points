@@ -60,7 +60,7 @@
     const hunterNameSet = new Set(Array.isArray(calc.hunterNames) ? calc.hunterNames : []);
 
     const out = [];
-    out.push('*פירוט מספרים ואינטראקציות מיוחדות 🔍:*');
+    out.push('פירוט מספרים ואינטראקציות מיוחדות 🔍:');
 
     // 1. Player choices & core numbers
     if (active.length > 0) {
@@ -486,24 +486,72 @@
     if (calc.snitchActive && Array.isArray(calc.snitchEvents) && calc.snitchEvents.length > 0) {
       lines.push('');
       lines.push('- הלשנות 🕵️:');
-      calc.snitchEvents.forEach(function (ev) {
-        const emU = EMOJI_MAP[ev.emoji] ? EMOJI_MAP[ev.emoji].unicode : ev.emoji;
-        if (ev.hit) {
-          lines.push(fill(t.snitchHit, {
-            snitcher: ev.snitcherName,
-            target: ev.targetName,
-            emoji: emU,
-            amount: fmtNum(ev.amount)
-          }));
-        } else {
-          lines.push(fill(t.snitchMiss, {
-            snitcher: ev.snitcherName,
-            target: ev.targetName,
-            emoji: emU,
-            fee: fmtNum(ev.fee)
-          }));
+      const hits = calc.snitchEvents.filter(function (ev) { return ev.hit; });
+      const misses = calc.snitchEvents.filter(function (ev) { return !ev.hit; });
+
+      // Group hits sharing the same target + emoji
+      const hitGroups = [];
+      const hitGroupMap = {};
+      hits.forEach(function (ev) {
+        const key = (ev.targetId || ev.targetName) + '|' + ev.emoji;
+        if (!hitGroupMap[key]) {
+          hitGroupMap[key] = {
+            targetName: ev.targetName,
+            emoji: ev.emoji,
+            snitchers: [],
+            totalAmount: 0
+          };
+          hitGroups.push(hitGroupMap[key]);
         }
+        hitGroupMap[key].snitchers.push(ev.snitcherName);
+        hitGroupMap[key].totalAmount += (ev.amount || 0);
       });
+
+      hitGroups.forEach(function (grp) {
+        const emU = EMOJI_MAP[grp.emoji] ? EMOJI_MAP[grp.emoji].unicode : grp.emoji;
+        let line = fill(t.snitchHit, {
+          snitcher: fmtList(grp.snitchers),
+          names: fmtList(grp.snitchers),
+          target: grp.targetName,
+          emoji: emU,
+          amount: fmtNum(grp.totalAmount)
+        });
+        if (grp.snitchers.length > 1) {
+          line = line.replace('הלשין בהצלחה', 'הלשינו בהצלחה');
+        }
+        lines.push(line);
+      });
+
+      // Group all missed snitches into one concise line (unless user set a custom per-target template)
+      if (misses.length > 0) {
+        const isPerEventMissTpl = t.snitchMiss.includes('{target}') || t.snitchMiss.includes('{snitcher}');
+        if (isPerEventMissTpl) {
+          misses.forEach(function (ev) {
+            const emU = EMOJI_MAP[ev.emoji] ? EMOJI_MAP[ev.emoji].unicode : ev.emoji;
+            lines.push(fill(t.snitchMiss, {
+              snitcher: ev.snitcherName,
+              names: ev.snitcherName,
+              target: ev.targetName,
+              emoji: emU,
+              fee: fmtNum(ev.fee),
+              totalFee: fmtNum(ev.fee)
+            }));
+          });
+        } else {
+          const missNames = misses.map(function (ev) { return ev.snitcherName; });
+          const totalFee = misses.reduce(function (sum, ev) { return sum + (ev.fee || 0); }, 0);
+          let line = fill(t.snitchMiss, {
+            names: fmtList(missNames),
+            totalFee: fmtNum(totalFee),
+            fee: fmtNum(totalFee),
+            count: misses.length
+          });
+          if (misses.length === 1) {
+            line = line.replace('הלשינו וטעו', 'הלשין וטעה');
+          }
+          lines.push(line);
+        }
+      }
     }
 
     lines.push('');
@@ -516,14 +564,6 @@
       lines.push(fmtList(absent.map(function (r) { return r.name; })) + ' (' + rules.absentPenalty + '-)');
     }
 
-    // Optional detailed special interactions & numbers breakdown
-    if (state.settings.waIncludeInteractions) {
-      lines.push('');
-      buildSpecialInteractionsLines(state, calc).forEach(function (ln) {
-        lines.push(ln);
-      });
-    }
-
     // Optional updated standings
     if (state.settings.waIncludeScores) {
       lines.push('');
@@ -532,6 +572,16 @@
       sorted.forEach(function (r) {
         const dStr = r.delta > 0 ? '+' + r.delta : String(r.delta);
         lines.push('• ' + r.name + ': *' + r.newScore + '* (' + dStr + ')');
+      });
+    }
+
+    // Optional detailed special interactions & numbers breakdown (at very end under WhatsApp spacing)
+    if (state.settings.waIncludeInteractions) {
+      lines.push(' ');
+      lines.push('');
+      lines.push('');
+      buildSpecialInteractionsLines(state, calc).forEach(function (ln) {
+        lines.push(ln);
       });
     }
 

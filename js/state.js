@@ -28,12 +28,19 @@
     return c;
   }
 
+  const LEGACY_SNITCH_DEFAULTS = {
+    snitchHit: '🕵️ {snitcher} הלשין על {target} ({emoji}) וגנב +{amount}!',
+    snitchMiss: '🕵️ {snitcher} הלשין על {target} ({emoji}) וטעה ({fee}- לקופה).'
+  };
+
   Scorer.normalizeTemplates = function (rawTpl) {
     const out = { ...Scorer.DEFAULT_TEMPLATES };
     if (rawTpl && typeof rawTpl === 'object') {
       Object.keys(Scorer.DEFAULT_TEMPLATES).forEach(function (k) {
         if (typeof rawTpl[k] === 'string' && rawTpl[k].trim()) {
-          out[k] = rawTpl[k].trim();
+          const val = rawTpl[k].trim();
+          if (LEGACY_SNITCH_DEFAULTS[k] && val === LEGACY_SNITCH_DEFAULTS[k]) return;
+          out[k] = val;
         }
       });
     }
