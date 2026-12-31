@@ -143,7 +143,10 @@
       });
     });
 
-    const sortedPlayers = state.players.slice().sort(function (a, b) { return b.score - a.score; });
+    const sortedPlayers = state.players.slice().sort(function (a, b) {
+      const td = (b.trophies || 0) - (a.trophies || 0);
+      return td !== 0 ? td : (b.score - a.score);
+    });
     const leader = sortedPlayers[0];
     const mostImp = Object.values(perPlayer).sort(function (a, b) { return b.impCount - a.impCount; })[0];
 
@@ -151,7 +154,7 @@
       {
         label: 'Current Leader',
         value: leader ? leader.name : '—',
-        sub: leader ? leader.score + ' pts' : ''
+        sub: leader ? (((leader.trophies || 0) > 0 ? ('🏆×' + leader.trophies + ' · ') : '') + leader.score + ' pts') : ''
       },
       {
         label: 'Biggest Gain',

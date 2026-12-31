@@ -13,15 +13,23 @@
     const entries = state.players.map(function (p) {
       const inp = formInputs[p.id] || {
         absent: false, number: '', remainder: null, emoji: null,
-        bribe: '', snitchTarget: '', snitchEmoji: ''
+        bribe: '', snitchTarget: '', snitchEmoji: '',
+        depositAmount: '', depositTerm: ''
       };
       const bribeRaw = (inp.bribe === undefined || inp.bribe === null) ? '' : String(inp.bribe).trim();
       const bribeVal = (!ctx.isBribe || inp.absent || bribeRaw === '') ? 0 : Number(bribeRaw);
+
+      const depAmtRaw = (inp.depositAmount === undefined || inp.depositAmount === null) ? '' : String(inp.depositAmount).trim();
+      const depTermRaw = (inp.depositTerm === undefined || inp.depositTerm === null) ? '' : String(inp.depositTerm).trim();
+      const depAmtVal = (!rules.enableDeposits || inp.absent || depAmtRaw === '') ? 0 : Number(depAmtRaw);
+      const depTermVal = (!rules.enableDeposits || inp.absent || depTermRaw === '') ? 0 : Number(depTermRaw);
 
       return {
         id: p.id,
         name: p.name,
         oldScore: p.score,
+        oldTrophies: p.trophies || 0,
+        oldDeposit: p.deposit ? { ...p.deposit } : null,
         isImp: false,
         absent: Boolean(inp.absent),
         numberRaw: inp.number,
@@ -32,9 +40,94 @@
         bribe: bribeVal,
         snitchTarget: (!ctx.snitchActive || inp.absent) ? '' : (inp.snitchTarget || ''),
         snitchEmoji: (!ctx.snitchActive || inp.absent) ? '' : (inp.snitchEmoji || ''),
+        depositAmountRaw: depAmtRaw,
+        depositTermRaw: depTermRaw,
+        depositAmount: depAmtVal,
+        depositTerm: depTermVal,
         dist: null
       };
     });
+
+    // 0. PRE-ROUND DEPOSIT RESOLUTION (FORFEITURES ON ABSENCE + MATURING PAYOUTS / BANKRUPTCY)
+    const prizeBankBefore = state.prizeBank;
+    let depositPayoutTotal = 0;
+    let depositBankruptcy = false;
+    let depositTotalOwed = 0;
+    const depositEvents = [];
+    const maturingEntries = [];
+
+    entries.forEach(function (e) {
+      e.preRoundScore = e.oldScore;
+      e.depositMaturedPaid = 0;
+      e.depositBankrupted = false;
+      e.depositForfeited = null;
+      e.depositPlaced = 0;
+      e.nextDeposit = null;
+
+      if (!e.oldDeposit) return;
+
+      if (e.absent) {
+        // Absent player forfeits active deposit to Bank (principal already in Bank)
+        e.depositForfeited = { ...e.oldDeposit };
+        e.nextDeposit = null;
+        depositEvents.push({
+          type: 'forfeit',
+          playerId: e.id,
+          playerName: e.name,
+          amount: e.oldDeposit.amount,
+          payout: e.oldDeposit.payout
+        });
+      } else if (e.oldDeposit.roundsRemaining <= 0) {
+        // Matures at start of this round before calculations
+        maturingEntries.push(e);
+        depositTotalOwed += e.oldDeposit.payout;
+      } else {
+        // Active deposit progresses by 1 round
+        e.nextDeposit = {
+          ...e.oldDeposit,
+          roundsRemaining: e.oldDeposit.roundsRemaining - 1
+        };
+      }
+    });
+
+    let bankAfterMaturity = prizeBankBefore;
+    if (maturingEntries.length > 0) {
+      if (!rules.enablePrizeBank || prizeBankBefore >= depositTotalOwed) {
+        depositPayoutTotal = rules.enablePrizeBank ? depositTotalOwed : 0;
+        bankAfterMaturity = rules.enablePrizeBank ? (prizeBankBefore - depositTotalOwed) : prizeBankBefore;
+        maturingEntries.forEach(function (e) {
+          e.depositMaturedPaid = e.oldDeposit.payout;
+          e.preRoundScore = e.oldScore + e.depositMaturedPaid;
+          e.nextDeposit = null;
+          depositEvents.push({
+            type: 'mature',
+            playerId: e.id,
+            playerName: e.name,
+            amount: e.oldDeposit.amount,
+            payout: e.oldDeposit.payout,
+            term: e.oldDeposit.term
+          });
+        });
+      } else {
+        // Bank cannot cover all maturing deposits -> bankruptcy: nobody gets anything, money stays in Bank
+        depositBankruptcy = true;
+        depositPayoutTotal = 0;
+        bankAfterMaturity = prizeBankBefore;
+        maturingEntries.forEach(function (e) {
+          e.depositMaturedPaid = 0;
+          e.depositBankrupted = true;
+          e.nextDeposit = null;
+          depositEvents.push({
+            type: 'bankrupt',
+            playerId: e.id,
+            playerName: e.name,
+            amount: e.oldDeposit.amount,
+            payout: e.oldDeposit.payout,
+            term: e.oldDeposit.term
+          });
+        });
+      }
+    }
 
     // 1. VALIDATION
     for (let i = 0; i < entries.length; i++) {
@@ -51,12 +144,39 @@
         return { error: e.name + ': Select an Emoji.' };
       }
 
+      if (rules.enableDeposits) {
+        const hasDepAmt = e.depositAmountRaw !== '';
+        const hasDepTerm = e.depositTermRaw !== '';
+        if (hasDepAmt !== hasDepTerm) {
+          return { error: e.name + ': Enter both a Deposit amount and term (3 or 5 rounds), or leave both blank.' };
+        }
+        if (hasDepAmt && hasDepTerm) {
+          if (e.nextDeposit) {
+            return { error: e.name + ': Already has an active deposit in the Bank (max 1 active deposit).' };
+          }
+          if (!Number.isInteger(e.depositAmount) || e.depositAmount < 1) {
+            return { error: e.name + ': Deposit amount must be a whole number >= 1.' };
+          }
+          if (e.depositTerm !== 3 && e.depositTerm !== 5) {
+            return { error: e.name + ': Deposit term must be 3 or 5 rounds.' };
+          }
+          const maxDep = Scorer.getMaxDeposit(e.preRoundScore, rules);
+          if (e.depositAmount > maxDep) {
+            return {
+              error: e.name + ': Deposit (' + e.depositAmount + ') exceeds max allowed (' + maxDep +
+                ' — up to ' + rules.depositMaxPercent + '% of ' + e.preRoundScore + ', max ' + rules.depositMaxAmount + ').'
+            };
+          }
+        }
+      }
+
+      const afterDepScore = e.preRoundScore - (rules.enableDeposits && e.depositAmountRaw !== '' ? e.depositAmount : 0);
       if (ctx.isBribe) {
         if (!Number.isInteger(e.bribe) || e.bribe < 0) {
           return { error: e.name + ': Bribe must be a whole number >= 0 (or leave blank).' };
         }
-        if (!allowNeg && e.bribe > e.oldScore) {
-          return { error: e.name + ': Bribe (' + e.bribe + ') cannot exceed personal score (' + e.oldScore + ').' };
+        if (!allowNeg && e.bribe > afterDepScore) {
+          return { error: e.name + ': Bribe (' + e.bribe + ') cannot exceed available score (' + afterDepScore + ').' };
         }
       }
 
@@ -77,14 +197,38 @@
       }
     }
 
-    // 2. UPFRONT DEDUCTIONS (BRIBE + SNITCH FEE PAID TO POT BEFORE ROUND MATH)
+    // 2. UPFRONT DEDUCTIONS (NEW DEPOSIT + BRIBE + SNITCH FEE PAID TO POT BEFORE ROUND MATH)
     entries.forEach(function (e) {
       e.bribePaid = 0;
       e.bribeShieldTotal = 0;
       e.snitchFeePaid = 0;
-      e.workingScore = e.oldScore;
+      e.workingScore = e.preRoundScore;
 
       if (e.absent) return;
+
+      if (rules.enableDeposits && e.depositAmountRaw !== '' && e.depositAmount > 0 && (e.depositTerm === 3 || e.depositTerm === 5)) {
+        e.depositPlaced = e.depositAmount;
+        e.workingScore = e.workingScore - e.depositPlaced;
+        const mult = e.depositTerm === 5 ? rules.depositMult5 : rules.depositMult3;
+        const payout = Math.ceil(e.depositPlaced * mult);
+        e.nextDeposit = {
+          amount: e.depositPlaced,
+          term: e.depositTerm,
+          roundsRemaining: e.depositTerm - 1,
+          multiplier: mult,
+          payout: payout,
+          createdRound: state.roundNumber
+        };
+        depositEvents.push({
+          type: 'place',
+          playerId: e.id,
+          playerName: e.name,
+          amount: e.depositPlaced,
+          payout: payout,
+          term: e.depositTerm,
+          multiplier: mult
+        });
+      }
 
       if (ctx.isBribe && e.bribe > 0) {
         e.bribePaid = e.bribe;
@@ -214,7 +358,7 @@
       }
     }
 
-    // RPS analysis (uses workingScore after upfront bribe/snitch fee)
+    // RPS analysis (uses workingScore after upfront deposit/bribe/snitch fee; half of average of opposing side)
     const rpsActive = active.filter(function (e) { return EMOJI_MAP[e.emoji].group === 'rps'; });
     const rpsSymbols = Array.from(new Set(rpsActive.map(function (e) { return e.emoji; })));
     let rpsWinningSymbol = null;
@@ -231,6 +375,10 @@
     const rpsLosers = rpsWinningSymbol ? rpsActive.filter(function (e) { return e.emoji !== rpsWinningSymbol; }) : [];
     const totalWinnersPre = rpsWinners.reduce(function (sum, e) { return sum + Math.max(0, e.workingScore); }, 0);
     const totalLosersPre = rpsLosers.reduce(function (sum, e) { return sum + Math.max(0, e.workingScore); }, 0);
+    const avgWinnersPre = rpsWinners.length > 0 ? (totalWinnersPre / rpsWinners.length) : 0;
+    const avgLosersPre = rpsLosers.length > 0 ? (totalLosersPre / rpsLosers.length) : 0;
+    const rpsWinGain = rpsLosers.length > 0 ? Math.ceil(avgLosersPre * rules.rpsScoreMultiplier) : 0;
+    const rpsLoseAmt = rpsWinners.length > 0 ? Math.ceil(avgWinnersPre * rules.rpsScoreMultiplier) : 0;
 
     // 6. SNITCHING RESOLUTION
     const snitchGainById = {};
@@ -294,34 +442,57 @@
       });
     }
 
-    // 7. PASS 1: PER-PLAYER BONUSES, PENALTIES, BRIBE SHIELD & HALVING
+    // 7. PASS 1: PER-PLAYER BONUSES, PENALTIES, BRIBE SHIELD & DIVISIONS
+    const doubleTieCappedNames = [];
+
     const records = entries.map(function (e) {
       const notes = [];
 
       if (e.absent) {
-        const rawPost = e.oldScore - rules.absentPenalty;
+        const absentPen = Scorer.computeAbsentPenalty(e.oldScore, rules);
+        const rawPost = e.oldScore - absentPen;
         const postPenaltyScore = allowNeg ? rawPost : Math.max(0, rawPost);
         const bankContrib = Math.max(0, e.oldScore - postPenaltyScore);
-        notes.push('Absent (-' + rules.absentPenalty + ')');
+        notes.push('Absent (-' + absentPen + ')');
+        if (e.depositForfeited) {
+          notes.push('Forfeited Deposit (' + e.depositForfeited.amount + ') to Bank');
+        }
         return {
           ...e,
+          absentPenaltyApplied: absentPen,
           bonuses: 0,
           bankBonus: 0,
-          bankPenalties: rules.absentPenalty,
+          bankPenalties: absentPen,
           directLoss: 0,
           rpsLoss: 0,
           snitchLoss: 0,
-          penalties: rules.absentPenalty,
+          penalties: absentPen,
           bribeBlocked: 0,
           halved: false,
+          magnetCollisionType: null,
+          divisionLoss: 0,
+          doubleTieCapped: false,
           postPenaltyScore: postPenaltyScore,
           bankContrib: bankContrib,
+          birthdayBonus: 0,
+          birthdayTriggerScore: null,
+          trophiesBought: 0,
+          trophiesSpent: 0,
+          newTrophies: e.oldTrophies,
           newScore: postPenaltyScore,
           delta: postPenaltyScore - e.oldScore,
           notes: notes
         };
       }
 
+      if (e.depositMaturedPaid > 0) {
+        notes.push('Deposit Matured +' + e.depositMaturedPaid);
+      } else if (e.depositBankrupted) {
+        notes.push('Deposit Bankrupted (0 paid)');
+      }
+      if (e.depositPlaced > 0) {
+        notes.push('Deposit -' + e.depositPlaced + ' (' + e.depositTerm + 'r → ' + e.nextDeposit.payout + ')');
+      }
       if (e.bribePaid > 0) {
         notes.push('Bribe -' + e.bribePaid + ' (shield ' + e.bribeShieldTotal + ')');
       }
@@ -335,6 +506,8 @@
       let rpsLoss = 0;
       let snitchLoss = snitchLossById[e.id] || 0;
       let halved = false;
+      let magnetCollided = false;
+      let doubleTieCapped = false;
 
       // 1. Remainder (+S * remainderMultiplier)
       if (e.remainder === rem) {
@@ -343,7 +516,8 @@
         notes.push('Rem +' + remGain);
       }
 
-      // 2. Average (Extreme vs Normal)
+      // 2 & 3. Average & Imp Tie Penalties (with Double-Tie Cap!)
+      let gotAvgTie = false;
       if (ctx.isExtreme) {
         if (closestActive.some(function (x) { return x.id === e.id; })) {
           shieldableBankPenalties += sr.extreme.closestPenalty;
@@ -355,13 +529,23 @@
           bonuses += avgGain;
           notes.push('Avg +' + avgGain + (eff.avgBonusMultiplier !== 1 ? ' (' + eff.avgBonusMultiplier + '×A)' : ''));
         } else if (closestActive.length >= 2 && closestActive.some(function (x) { return x.id === e.id; })) {
-          shieldableBankPenalties += rules.avgTiePenalty;
-          notes.push('Avg Tie -' + rules.avgTiePenalty);
+          gotAvgTie = true;
         }
       }
 
-      // 3. Imp Tie Penalty
-      if (impTieIds.has(e.id) && !(ctx.isExtreme && sr.extreme.cancelImpTiePenalty)) {
+      const gotImpTie = impTieIds.has(e.id) && !(ctx.isExtreme && sr.extreme.cancelImpTiePenalty);
+
+      if (gotAvgTie && gotImpTie) {
+        const rawCombined = rules.avgTiePenalty + rules.impTiePenalty;
+        const capped = Math.min(rawCombined, rules.doubleTiePenaltyCap);
+        shieldableBankPenalties += capped;
+        doubleTieCapped = capped < rawCombined;
+        if (doubleTieCapped) doubleTieCappedNames.push(e.name);
+        notes.push('Avg+Imp Tie -' + capped + (doubleTieCapped ? ' (capped)' : ''));
+      } else if (gotAvgTie) {
+        shieldableBankPenalties += rules.avgTiePenalty;
+        notes.push('Avg Tie -' + rules.avgTiePenalty);
+      } else if (gotImpTie) {
         shieldableBankPenalties += rules.impTiePenalty;
         notes.push('Imp Tie -' + rules.impTiePenalty);
       }
@@ -396,7 +580,7 @@
             notes.push('Bribe Won ' + em.label + ' Collision (Safe)');
           } else {
             halved = true;
-            notes.push(em.label + ' Collision (/2' + (ctx.isBribe && e.bribePaid > 0 ? ', Bribe bypassed' : '') + ')');
+            notes.push(em.label + ' Collision (÷2' + (ctx.isBribe && e.bribePaid > 0 ? ', Bribe bypassed' : '') + ')');
           }
         }
       } else if (em.group === 'rps') {
@@ -408,23 +592,19 @@
           notes.push('RPS Solo/Tie +' + rules.rpsSoloBonus);
         } else if (rpsSymbols.length === 2) {
           if (e.emoji === rpsWinningSymbol) {
-            bonuses += totalLosersPre;
-            notes.push('RPS Win +' + totalLosersPre);
+            bonuses += rpsWinGain;
+            notes.push('RPS Win +' + rpsWinGain);
           } else {
-            rpsLoss += totalWinnersPre;
-            notes.push('RPS Loss -' + totalWinnersPre);
+            rpsLoss += rpsLoseAmt;
+            notes.push('RPS Loss -' + rpsLoseAmt);
           }
         }
       } else if (em.group === 'magnet') {
         if (magnetCount >= 2) {
           if (ctx.isBribe && bribeMagnetImmunityIds.has(e.id)) {
             notes.push('Bribe Won Magnet Collision (Safe)');
-          } else if (ctx.isBribe) {
-            unshieldableBankPenalties += rules.magnetCollisionPenalty;
-            notes.push('Magnet Collision -' + rules.magnetCollisionPenalty + ' (Bribe bypassed)');
           } else {
-            shieldableBankPenalties += rules.magnetCollisionPenalty;
-            notes.push('Magnet Collision -' + rules.magnetCollisionPenalty);
+            magnetCollided = true;
           }
         } else if (bankSoloWinners.length > 0) {
           const stolen = actualSteal * bankSoloWinners.length;
@@ -445,7 +625,7 @@
         notes.push('Snitched -' + snitchLoss);
       }
 
-      // 7. Apply Bribe Shield (shieldableBankPenalties first, then directLoss)
+      // 7. Apply Bribe Shield (shieldableBankPenalties first, then directLoss; never blocks emoji collisions)
       let directLoss = rpsLoss + snitchLoss;
       let bribeBlocked = 0;
 
@@ -461,33 +641,58 @@
         }
       }
 
-      // 8. Apply Penalties & Halving to workingScore
+      // 8. Apply Regular Penalties & Divisions (with Bank 50% share on division losses)
       const effBankPenalties = shieldableBankPenalties + unshieldableBankPenalties;
       const totalPenalties = effBankPenalties + directLoss;
-      let postPenaltyScore;
-      let roundBankLoss;
+      const rawAfterPen = e.workingScore - totalPenalties;
+      const afterPen = allowNeg ? rawAfterPen : Math.max(0, rawAfterPen);
+      const floorSaved = (!allowNeg && rawAfterPen < 0) ? Math.abs(rawAfterPen) : 0;
+      const regActualLost = Math.max(0, e.workingScore - afterPen);
+      const regBankLoss = Math.max(0, regActualLost - directLoss);
 
-      if (!halved) {
-        postPenaltyScore = allowNeg ? (e.workingScore - totalPenalties) : Math.max(0, e.workingScore - totalPenalties);
-        const actualLost = Math.max(0, e.workingScore - postPenaltyScore);
-        roundBankLoss = Math.max(0, actualLost - directLoss);
-      } else {
-        const afterPen = allowNeg ? (e.workingScore - totalPenalties) : Math.max(0, e.workingScore - totalPenalties);
-        postPenaltyScore = afterPen >= 0 ? Math.ceil(afterPen / 2) : afterPen;
-        const actualLost = Math.max(0, e.workingScore - postPenaltyScore);
-        roundBankLoss = Math.max(0, actualLost - directLoss);
+      let postPenaltyScore = afterPen;
+      let roundBankLoss = regBankLoss;
+      let divisionLoss = 0;
+      let divisionBankGain = 0;
+      let magnetCollisionType = null;
+
+      if (halved) {
+        postPenaltyScore = afterPen > 0 ? Math.ceil(afterPen / 2) : afterPen;
+        divisionLoss = Math.max(0, afterPen - postPenaltyScore);
+        divisionBankGain = Math.ceil(divisionLoss * (rules.divisionBankSharePct / 100));
+        roundBankLoss = regBankLoss + divisionBankGain;
+      } else if (magnetCollided) {
+        const divPost = afterPen > 0 ? Math.ceil(afterPen / rules.magnetCollisionDivisor) : afterPen;
+        const divLoss = Math.max(0, afterPen - divPost);
+        const flatPen = rules.magnetCollisionPenalty;
+        if (divLoss > flatPen) {
+          magnetCollisionType = 'div';
+          postPenaltyScore = divPost;
+          divisionLoss = divLoss;
+          divisionBankGain = Math.ceil(divLoss * (rules.divisionBankSharePct / 100));
+          roundBankLoss = regBankLoss + divisionBankGain;
+          notes.push('Magnet Collision (÷' + rules.magnetCollisionDivisor + ' → -' + divLoss + (ctx.isBribe && e.bribePaid > 0 ? ', Bribe bypassed' : '') + ')');
+        } else {
+          magnetCollisionType = 'flat';
+          postPenaltyScore = allowNeg ? (afterPen - flatPen) : Math.max(0, afterPen - flatPen);
+          const flatActualLost = Math.max(0, afterPen - postPenaltyScore);
+          roundBankLoss = regBankLoss + flatActualLost;
+          notes.push('Magnet Collision -' + flatPen + (ctx.isBribe && e.bribePaid > 0 ? ' (Bribe bypassed)' : ''));
+        }
       }
 
-      let bankContrib = e.bribePaid + e.snitchFeePaid + roundBankLoss;
+      let bankContrib = e.depositPlaced + e.bribePaid + e.snitchFeePaid + roundBankLoss;
       if (ctx.isHunters && impCaught && e.isImp) {
-        const resetBase = e.oldScore - e.snitchFeePaid;
-        const jailPost = allowNeg ? (resetBase - sr.hunters.impFine) : Math.max(0, resetBase - sr.hunters.impFine);
-        const actualFine = Math.max(0, resetBase - jailPost);
-        bankContrib = e.bribePaid + e.snitchFeePaid + actualFine;
+        const postDepBase = e.oldScore + e.depositMaturedPaid - e.depositPlaced;
+        const resetBaseForFine = postDepBase - e.snitchFeePaid;
+        const jailPost = allowNeg ? (resetBaseForFine - sr.hunters.impFine) : Math.max(0, resetBaseForFine - sr.hunters.impFine);
+        const actualFine = Math.max(0, resetBaseForFine - jailPost);
+        bankContrib = e.depositPlaced + e.bribePaid + e.snitchFeePaid + actualFine;
       }
 
       return {
         ...e,
+        absentPenaltyApplied: 0,
         bonuses: bonuses,
         bankBonus: 0,
         bankPenalties: effBankPenalties,
@@ -497,8 +702,20 @@
         penalties: totalPenalties,
         bribeBlocked: bribeBlocked,
         halved: halved,
+        magnetCollisionType: magnetCollisionType,
+        afterPen: afterPen,
+        floorSaved: floorSaved,
+        divisionLoss: divisionLoss,
+        divisionBankGain: divisionBankGain,
+        doubleTieCapped: doubleTieCapped,
         postPenaltyScore: postPenaltyScore,
         bankContrib: bankContrib,
+        birthdayBonus: 0,
+        birthdayTriggerScore: null,
+        birthdayBlockedByDeposit: false,
+        trophiesBought: 0,
+        trophiesSpent: 0,
+        newTrophies: e.oldTrophies,
         newScore: postPenaltyScore + bonuses,
         delta: (postPenaltyScore + bonuses) - e.oldScore,
         notes: notes
@@ -506,12 +723,11 @@
     });
 
     // 8. PASS 2: PRIZE BANK ACCUMULATION & EXACT / NEAR AVG PAYOUTS
-    const prizeBankBefore = state.prizeBank;
     const roundBankAdded = rules.enablePrizeBank
       ? records.reduce(function (sum, r) { return sum + (r.bankContrib || 0); }, 0)
       : 0;
     const timing = state.settings.prizeBankTiming;
-    const availablePot = timing === 'beforeLosses' ? prizeBankBefore : (prizeBankBefore + roundBankAdded);
+    const availablePot = timing === 'beforeLosses' ? bankAfterMaturity : (bankAfterMaturity + roundBankAdded);
 
     const activeRecords = records.filter(function (r) { return !r.absent; });
     const activeNonImpRecords = activeRecords.filter(function (r) { return !r.isImp; });
@@ -525,7 +741,9 @@
     let bankPayoutWinners = [];
     let bankPayoutIncludesImp = false;
 
-    if (rules.enablePrizeBank && !ctx.isExtreme) {
+    const singlePlayerBlockedPot = rules.noBankPayoutOnSinglePlayer && N <= 1;
+
+    if (rules.enablePrizeBank && !ctx.isExtreme && !singlePlayerBlockedPot) {
       if (exactHitters.length > 0) {
         bankPayoutType = 'exact';
         bankPayoutWinners = exactHitters.map(function (r) { return r.name; });
@@ -546,9 +764,9 @@
         bankPayoutWinners = nearHitters.map(function (r) { return r.name; });
         bankPayoutIncludesImp = nearHitters.some(function (r) { return r.isImp; });
         if (availablePot > 0) {
-          const halfPot = Math.ceil(availablePot / 2);
-          const share = Math.ceil(halfPot / nearHitters.length);
-          prizeBankPaid = halfPot;
+          const nearPot = Math.ceil(availablePot * (rules.nearAvgPotPercent / 100));
+          const share = Math.ceil(nearPot / nearHitters.length);
+          prizeBankPaid = nearPot;
           nearHitters.forEach(function (r) {
             r.bonuses += share;
             r.bankBonus = (r.bankBonus || 0) + share;
@@ -558,6 +776,8 @@
           nearHitters.forEach(function (r) { r.notes.push('Near Avg (Bank 0)'); });
         }
       }
+    } else if (rules.enablePrizeBank && !ctx.isExtreme && singlePlayerBlockedPot && exactHitters.length > 0) {
+      exactHitters.forEach(function (r) { r.notes.push('Single player (no Bank payout)'); });
     }
 
     const potAfterAvgPayout = rules.enablePrizeBank
@@ -581,7 +801,7 @@
     if (N === 0) {
       impMathText = 'No active players — no Imp.';
     } else if (rules.noImpOnSinglePlayer && N === 1) {
-      impMathText = 'Only 1 active player — no Impostor this round.';
+      impMathText = 'Only 1 active player — no Impostor & no Pot payouts this round.';
     } else if (!impRec) {
       impMathText = 'No Imp this round (all active players tied in distance from A).';
     } else {
@@ -592,8 +812,12 @@
         impRec.notes.push('Pre-reset: ' + preResetNotes.join(', ') + ' → reset');
       }
 
+      const postDepositBase = impRec.oldScore + impRec.depositMaturedPaid - impRec.depositPlaced;
       const nonRefBribe = (ctx.isBribe && sr.bribe.nonRefundableForImp) ? impRec.bribePaid : 0;
-      const resetBase = impRec.oldScore - nonRefBribe - impRec.snitchFeePaid;
+      const resetBase = postDepositBase - nonRefBribe - impRec.snitchFeePaid;
+      if (impRec.depositMaturedPaid > 0) impRec.notes.push('Deposit Matured +' + impRec.depositMaturedPaid);
+      if (impRec.depositBankrupted) impRec.notes.push('Deposit Bankrupted (0 paid)');
+      if (impRec.depositPlaced > 0) impRec.notes.push('Deposit -' + impRec.depositPlaced + ' (locked in Bank)');
       if (nonRefBribe > 0) impRec.notes.push('Upfront Bribe -' + nonRefBribe + ' (non-refundable)');
       if (impRec.snitchFeePaid > 0) impRec.notes.push('Snitch Fee -' + impRec.snitchFeePaid);
 
@@ -695,9 +919,94 @@
       }
     }
 
-    const prizeBankAfter = rules.enablePrizeBank
+    const potAfterImp = rules.enablePrizeBank
       ? Math.max(0, potAfterAvgPayout - impPotTaken)
       : prizeBankBefore;
+
+    // 10. PASS 4: BIRTHDAY BONUS ("000" -> +1,001 FROM BANK AT END OF CALCULATIONS, ONLY IF NO ACTIVE DEPOSIT)
+    let birthdayBankPaid = 0;
+    const birthdayEvents = [];
+    if (rules.enableBirthdayBonus && rules.birthdayBonusAmount > 0) {
+      activeRecords.forEach(function (r) {
+        if (r.newScore > 0 && (r.newScore % 1000 === 0) && r.nextDeposit) {
+          r.birthdayBlockedByDeposit = true;
+          r.notes.push('Birthday 000 skipped (active deposit)');
+        }
+      });
+      const birthdayEligible = activeRecords.filter(function (r) {
+        return r.newScore > 0 && (r.newScore % 1000 === 0) && !r.nextDeposit;
+      });
+      if (birthdayEligible.length > 0) {
+        const wanted = rules.birthdayBonusAmount;
+        let perPlayer = wanted;
+        if (rules.enablePrizeBank) {
+          const totalWanted = wanted * birthdayEligible.length;
+          if (potAfterImp >= totalWanted) {
+            perPlayer = wanted;
+            birthdayBankPaid = totalWanted;
+          } else if (potAfterImp > 0) {
+            perPlayer = Math.floor(potAfterImp / birthdayEligible.length);
+            birthdayBankPaid = perPlayer * birthdayEligible.length;
+          } else {
+            perPlayer = 0;
+            birthdayBankPaid = 0;
+          }
+        }
+        birthdayEligible.forEach(function (r) {
+          const triggerScore = r.newScore;
+          r.birthdayTriggerScore = triggerScore;
+          r.birthdayBonus = perPlayer;
+          r.newScore += perPlayer;
+          r.delta = r.newScore - r.oldScore;
+          if (perPlayer > 0) {
+            r.notes.push('Birthday 000! +' + perPlayer + (perPlayer < wanted ? ' (capped by Bank)' : ''));
+          } else {
+            r.notes.push('Birthday 000! (Bank empty)');
+          }
+          birthdayEvents.push({
+            playerId: r.id,
+            playerName: r.name,
+            triggerScore: triggerScore,
+            amount: perPlayer,
+            capped: perPlayer < wanted
+          });
+        });
+      }
+    }
+
+    const prizeBankAfter = rules.enablePrizeBank
+      ? Math.max(0, potAfterImp - birthdayBankPaid)
+      : prizeBankBefore;
+
+    // 11. PASS 5: AUTOMATIC TROPHY PURCHASE (20,000+, +5,000 EACH ADDITIONAL TROPHY)
+    const trophyEvents = [];
+    records.forEach(function (r) {
+      let tCount = r.oldTrophies || 0;
+      let bought = 0;
+      let spent = 0;
+      while (r.newScore >= rules.trophyBaseCost + tCount * rules.trophyCostIncrement) {
+        const cost = rules.trophyBaseCost + tCount * rules.trophyCostIncrement;
+        r.newScore -= cost;
+        spent += cost;
+        tCount += 1;
+        bought += 1;
+      }
+      r.trophiesBought = bought;
+      r.trophiesSpent = spent;
+      r.newTrophies = tCount;
+      if (bought > 0) {
+        r.delta = r.newScore - r.oldScore;
+        r.notes.push('Auto Trophy 🏆 ×' + bought + ' (-' + spent + ')');
+        trophyEvents.push({
+          playerId: r.id,
+          playerName: r.name,
+          bought: bought,
+          spent: spent,
+          newTrophies: tCount,
+          nextCost: rules.trophyBaseCost + tCount * rules.trophyCostIncrement
+        });
+      }
+    });
 
     return {
       error: null,
@@ -716,6 +1025,7 @@
       K: K,
       impName: impRec ? impRec.name : null,
       impTieNames: impTieNames,
+      doubleTieCappedNames: doubleTieCappedNames,
       impCaught: impCaught,
       hunterNames: hunterNames,
       impPotTaken: impPotTaken,
@@ -723,9 +1033,18 @@
       impPassiveVals: impPassiveVals,
       impPassiveRaw: impPassiveRaw,
       impMathText: impMathText,
+      rpsWinGain: rpsWinGain,
+      rpsLoseAmt: rpsLoseAmt,
       prizeBankBefore: prizeBankBefore,
+      depositPayoutTotal: depositPayoutTotal,
+      depositBankruptcy: depositBankruptcy,
+      depositTotalOwed: depositTotalOwed,
+      depositEvents: depositEvents,
       roundBankAdded: roundBankAdded,
       prizeBankPaid: prizeBankPaid,
+      birthdayBankPaid: birthdayBankPaid,
+      birthdayEvents: birthdayEvents,
+      trophyEvents: trophyEvents,
       prizeBankAfter: prizeBankAfter,
       bankPayoutType: bankPayoutType,
       bankPayoutWinners: bankPayoutWinners,

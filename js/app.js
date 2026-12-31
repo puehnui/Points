@@ -105,7 +105,8 @@
       if (!App.formInputs[p.id]) {
         App.formInputs[p.id] = {
           absent: false, number: '', remainder: null, emoji: null,
-          bribe: '', snitchTarget: '', snitchEmoji: ''
+          bribe: '', snitchTarget: '', snitchEmoji: '',
+          depositAmount: '', depositTerm: ''
         };
       }
     });
@@ -127,6 +128,7 @@
       panel.classList.toggle('hidden', panel.id !== 'tab-' + tabName);
     });
 
+    if (tabName === 'shop') renderShop();
     if (tabName === 'rules') renderRulesTab();
     if (tabName === 'stats') Scorer.renderStats(App.state);
     if (tabName === 'history') { renderHistory(); renderAuditLog(); }
@@ -172,7 +174,10 @@
       (ctx.snitchActive ? ' | 🕵️ Snitching ON' : '');
 
     const lastResult = App.state.history.length > 0 ? App.state.history[0] : null;
-    const sorted = App.state.players.slice().sort(function (a, b) { return b.score - a.score; });
+    const sorted = App.state.players.slice().sort(function (a, b) {
+      const td = (b.trophies || 0) - (a.trophies || 0);
+      return td !== 0 ? td : (b.score - a.score);
+    });
     const tbody = document.getElementById('standingsBody');
 
     tbody.innerHTML = sorted.map(function (p, rank) {
@@ -185,18 +190,59 @@
           if (rec.isImp) lastImpTag = '<span class="imp-badge">LAST IMP</span>';
         }
       }
+      const trophyTag = (p.trophies || 0) > 0 ? ('<span class="trophy-badge">🏆×' + p.trophies + '</span>') : '';
+      const ttTag = p.timeTurn ? '<span class="item-badge" title="Holds Time Turn (משחזר)">⏱️</span>' : '';
+      let depTag = '';
+      if (p.deposit) {
+        depTag = p.deposit.roundsRemaining <= 0
+          ? '<span class="deposit-badge">💸 Matures (+' + p.deposit.payout + ')</span>'
+          : '<span class="deposit-badge">💸 ' + p.deposit.amount + '→' + p.deposit.payout + ' (' + p.deposit.roundsRemaining + 'r)</span>';
+      }
       return '<tr>' +
         '<td class="muted" style="width:28px;">' + (rank + 1) + '</td>' +
-        '<td><span class="player-dot" style="background:' + esc(p.color) + ';"></span><strong>' + esc(p.name) + '</strong>' + lastImpTag + '</td>' +
+        '<td><span class="player-dot" style="background:' + esc(p.color) + ';"></span><strong>' + esc(p.name) + '</strong>' + trophyTag + ttTag + depTag + lastImpTag + '</td>' +
         '<td class="num">' + lastCell + '</td>' +
         '<td class="num"><strong>' + p.score + '</strong></td>' +
       '</tr>';
     }).join('');
+
+    renderTimeTurnBanner();
+  }
+
+  function renderTimeTurnBanner() {
+    const banner = document.getElementById('timeTurnBanner');
+    if (!banner) return;
+    const lastResult = App.state.history.length > 0 ? App.state.history[0] : null;
+    if (!lastResult || !Array.isArray(lastResult.records)) {
+      banner.classList.add('hidden');
+      banner.innerHTML = '';
+      return;
+    }
+    const eligible = App.state.players.filter(function (p) {
+      if (!p.timeTurn) return false;
+      const rec = lastResult.records.find(function (r) { return r.id === p.id; });
+      return Boolean(rec && !rec.timeTurnUsed && !(rec.trophiesBought > 0));
+    });
+    if (eligible.length === 0) {
+      banner.classList.add('hidden');
+      banner.innerHTML = '';
+      return;
+    }
+    banner.innerHTML = '<div class="row-between">' +
+      '<div><strong>⏱️ Time Turn Ready (Round ' + lastResult.roundNumber + '):</strong> Revert your own score to pre-round before saving the next round.</div>' +
+      '<div class="row-inline">' +
+        eligible.map(function (p) {
+          const rec = lastResult.records.find(function (r) { return r.id === p.id; });
+          return '<button type="button" class="small primary" data-activate-timeturn="' + esc(p.id) + '">⏱️ ' + esc(p.name) + ' (' + p.score + '→' + rec.oldScore + ')</button>';
+        }).join('') +
+      '</div>' +
+    '</div>';
+    banner.classList.remove('hidden');
   }
 
   function renderQuickEdit() {
     if (!App.quickEditDraft) {
-      App.quickEditDraft = App.state.players.map(function (p) { return { ...p }; });
+      App.quickEditDraft = Scorer.clonePlayers(App.state.players);
     }
     const list = document.getElementById('quickEditList');
     const canRemove = App.quickEditDraft.length > 2;
@@ -204,8 +250,9 @@
     list.innerHTML = App.quickEditDraft.map(function (p, idx) {
       return '<div class="row-inline" style="gap: 6px;">' +
         '<input type="color" data-edit-color="' + idx + '" value="' + esc(p.color) + '" title="Player Color">' +
-        '<input type="text" data-edit-name="' + idx + '" value="' + esc(p.name) + '" placeholder="Player name" style="flex: 2; min-width: 110px;">' +
-        '<input type="number" inputmode="numeric" data-edit-score="' + idx + '" value="' + p.score + '" style="flex: 1; min-width: 82px;">' +
+        '<input type="text" data-edit-name="' + idx + '" value="' + esc(p.name) + '" placeholder="Player name" style="flex: 2; min-width: 100px;">' +
+        '<input type="number" inputmode="numeric" data-edit-score="' + idx + '" value="' + p.score + '" title="Score" style="flex: 1; min-width: 76px;">' +
+        '<input type="number" inputmode="numeric" min="0" data-edit-trophies="' + idx + '" value="' + (p.trophies || 0) + '" title="Trophies (🏆)" style="width: 58px;">' +
         (canRemove ? '<button type="button" class="danger small" data-remove-player="' + idx + '" title="Remove player">✕</button>' : '') +
       '</div>';
     }).join('');
@@ -251,6 +298,24 @@
     } else {
       snBox.classList.add('hidden');
       snBox.textContent = '';
+    }
+
+    const friBox = document.getElementById('fridayPickerBanner');
+    if (friBox) {
+      if (ctx.weekday === 5 && ctx.slot === '20:00') {
+        const info = Scorer.getTrophyLeaderInfo(App.state.players);
+        if (info.leaders.length > 0) {
+          const names = info.leaders.map(function (p) { return p.name; }).join(' & ');
+          friBox.textContent = '🏆 Friday Night (Shabbat) Special Picker: ' + names +
+            (info.hasTrophies ? (' (' + info.maxTrophies + ' 🏆' + (info.isTie ? ' — tied, decide together!' : '') + ')') : ' (leading on score)') +
+            ' chooses tonight\'s Special Round above!';
+          friBox.classList.remove('hidden');
+        } else {
+          friBox.classList.add('hidden');
+        }
+      } else {
+        friBox.classList.add('hidden');
+      }
     }
   }
 
@@ -318,8 +383,36 @@
 
       const magnetButton = '<button type="button" class="choice-btn emoji-btn wide' + (inp.emoji === magnetEmoji.id ? ' selected' : '') + '" data-pid="' + p.id + '" data-emoji="' + magnetEmoji.id + '" ' + dis + '>' +
         magnetEmoji.svg +
-        '<span>' + magnetEmoji.label + ' (Steal ' + actualSteal + ' / Miss -' + rules.magnetMissPenalty + ' / Collision -' + rules.magnetCollisionPenalty + ')</span>' +
+        '<span>' + magnetEmoji.label + ' (Steal ' + actualSteal + ' / Miss -' + rules.magnetMissPenalty + ' / Collision max(÷' + rules.magnetCollisionDivisor + ', -' + rules.magnetCollisionPenalty + '))</span>' +
       '</button>';
+
+      let depositHtml = '';
+      if (rules.enableDeposits) {
+        if (p.deposit && p.deposit.roundsRemaining > 0) {
+          depositHtml = '<div class="extra-field-box">' +
+            '<div class="muted">💸 <strong>Active Bank Deposit:</strong> ' + p.deposit.amount + ' → ' + p.deposit.payout +
+            ' (' + p.deposit.roundsRemaining + ' round' + (p.deposit.roundsRemaining === 1 ? '' : 's') + ' left · max 1 active; forfeited if absent)</div>' +
+          '</div>';
+        } else {
+          const maturingNote = (p.deposit && p.deposit.roundsRemaining <= 0)
+            ? '<div class="muted" style="color: var(--pos); font-weight: 600; margin-bottom: 4px;">💸 Deposit matures this round (+' + p.deposit.payout + ' before calculations if Bank has enough)!</div>'
+            : '';
+          const effectivePreScore = p.score + ((p.deposit && p.deposit.roundsRemaining <= 0 && (!rules.enablePrizeBank || App.state.prizeBank >= p.deposit.payout)) ? p.deposit.payout : 0);
+          const maxDep = Scorer.getMaxDeposit(effectivePreScore, rules);
+          depositHtml = '<div class="extra-field-box">' +
+            maturingNote +
+            '<label class="field-label">💸 Bank Deposit / פיקדון (Optional · max ' + maxDep + ' [up to ' + rules.depositMaxPercent + '%, cap ' + rules.depositMaxAmount + '])</label>' +
+            '<div class="snitch-grid">' +
+              '<input type="number" inputmode="numeric" min="1" max="' + maxDep + '" data-pid="' + p.id + '" data-dep-amt="1" value="' + esc(inp.depositAmount) + '" placeholder="Amount (0–' + maxDep + ')" ' + dis + '>' +
+              '<select data-pid="' + p.id + '" data-dep-term="1" ' + dis + '>' +
+                '<option value="">— No Deposit —</option>' +
+                '<option value="3"' + (String(inp.depositTerm) === '3' ? ' selected' : '') + '>3 rounds (×' + rules.depositMult3 + ')</option>' +
+                '<option value="5"' + (String(inp.depositTerm) === '5' ? ' selected' : '') + '>5 rounds (×' + rules.depositMult5 + ')</option>' +
+              '</select>' +
+            '</div>' +
+          '</div>';
+        }
+      }
 
       let bribeHtml = '';
       if (ctx.isBribe) {
@@ -351,16 +444,20 @@
         '</div>';
       }
 
+      const absPenPreview = Scorer.computeAbsentPenalty(p.score, rules);
+      const trophyPill = (p.trophies || 0) > 0 ? '<span class="trophy-badge">🏆×' + p.trophies + '</span>' : '';
+      const ttPill = p.timeTurn ? '<span class="item-badge">⏱️</span>' : '';
+
       return '<div class="player-card' + (inp.absent ? ' absent-card' : '') + '">' +
         '<div class="row-between">' +
           '<div>' +
             '<span class="player-dot" style="background:' + esc(p.color) + ';"></span>' +
-            '<strong>' + esc(p.name) + '</strong>' +
+            '<strong>' + esc(p.name) + '</strong>' + trophyPill + ttPill +
             '<span class="muted" style="margin-left: 6px;">(' + p.score + ' pts)</span>' +
           '</div>' +
           '<label class="absent-toggle">' +
             '<input type="checkbox" data-pid="' + p.id + '" data-absent="1"' + (inp.absent ? ' checked' : '') + '>' +
-            'Absent (-' + rules.absentPenalty + ')' +
+            'Absent (-' + absPenPreview + (p.deposit ? ', loses deposit' : '') + ')' +
           '</label>' +
         '</div>' +
         '<div class="input-grid">' +
@@ -375,10 +472,11 @@
         '</div>' +
         '<div class="emoji-section-label">Bank of 4 (Solo +' + rules.bankSoloBonus + ' / Collision ÷2)</div>' +
         '<div class="emoji-grid-4">' + bankButtons + '</div>' +
-        '<div class="emoji-section-label">Rock · Paper · Scissors (Solo +' + rules.rpsSoloBonus + ' / Tri -' + rules.rpsTrianglePenalty + ')</div>' +
+        '<div class="emoji-section-label">Rock · Paper · Scissors (Solo +' + rules.rpsSoloBonus + ' / Battle ½ Avg / Tri -' + rules.rpsTrianglePenalty + ')</div>' +
         '<div class="emoji-grid-3">' + rpsButtons + '</div>' +
         '<div class="emoji-section-label">Magnet</div>' +
         '<div class="emoji-grid-1">' + magnetButton + '</div>' +
+        depositHtml +
         bribeHtml +
         snitchHtml +
       '</div>';
@@ -410,24 +508,33 @@
     const wd = (typeof calc.weekday === 'number' && Scorer.WEEKDAYS[calc.weekday]) ? Scorer.WEEKDAYS[calc.weekday].shortEn + ' ' : '';
     const sp = (calc.specialId && calc.specialId !== 'none') ? (' · ' + calc.specialLabel) : '';
     const impPotStr = calc.impPotTaken > 0 ? (', -' + calc.impPotTaken + ' imp') : '';
+    const depOutStr = calc.depositPayoutTotal > 0 ? (', -' + calc.depositPayoutTotal + ' deposits') : '';
+    const bdayOutStr = calc.birthdayBankPaid > 0 ? (', -' + calc.birthdayBankPaid + ' birthday') : '';
 
     const rows = calc.records.map(function (r) {
       const choiceStr = r.absent
         ? 'Absent'
         : (r.number + ' (d=' + r.dist + ') | r=' + r.remainder + ' | ' + Scorer.EMOJI_MAP[r.emoji].unicode +
+            (r.depositPlaced > 0 ? ' | 💸' + r.depositPlaced + '(' + r.depositTerm + 'r)' : '') +
             (r.bribePaid > 0 ? ' | 💰' + r.bribePaid : ''));
+      const trophyStr = (r.trophiesBought > 0) ? ('<span class="trophy-badge">+🏆×' + r.trophiesBought + '</span>') : '';
       return '<tr>' +
-        '<td><strong>' + esc(r.name) + '</strong>' + (r.isImp ? '<span class="imp-badge">IMP</span>' : '') +
+        '<td><strong>' + esc(r.name) + '</strong>' + (r.isImp ? '<span class="imp-badge">IMP</span>' : '') + trophyStr +
         '<div class="muted" style="font-size:12px;">' + esc(choiceStr) + '</div></td>' +
         '<td style="font-size:12px;">' + esc(r.notes.join(', ')) + '</td>' +
         '<td class="num">' + r.oldScore + ' → <strong>' + r.newScore + '</strong><div>' + fmtDelta(r.delta) + '</div></td>' +
       '</tr>';
     }).join('');
 
+    const bankruptHtml = calc.depositBankruptcy
+      ? '<div class="error-box" style="margin-bottom:8px;">💥 Bank Bankruptcy! Bank (' + calc.prizeBankBefore + ') could not cover maturing deposits (' + calc.depositTotalOwed + ') — nobody paid, money stays in Bank.</div>'
+      : '';
+
     box.innerHTML =
       '<div style="font-weight: 700; margin-bottom: 6px;">Preview: Day ' + calc.day + ' (' + esc(wd + calc.slot) + ') — Round ' + calc.roundNumber + esc(sp) + '</div>' +
+      bankruptHtml +
       '<div class="muted" style="margin-bottom: 4px;">Active N = <strong>' + calc.N + '</strong> | Sum S = <strong>' + calc.S + '</strong> | S % ' + remDiv + ' = <strong>' + calc.rem + '</strong> | Avg A = <strong>' + calc.A + '</strong></div>' +
-      '<div class="muted" style="margin-bottom: 4px;">Prize Bank: <strong>' + calc.prizeBankBefore + '</strong> (+' + calc.roundBankAdded + ' added, -' + calc.prizeBankPaid + ' paid' + impPotStr + ') → <strong>' + calc.prizeBankAfter + '</strong></div>' +
+      '<div class="muted" style="margin-bottom: 4px;">Prize Bank: <strong>' + calc.prizeBankBefore + '</strong> (+' + calc.roundBankAdded + ' added, -' + calc.prizeBankPaid + ' paid' + depOutStr + impPotStr + bdayOutStr + ') → <strong>' + calc.prizeBankAfter + '</strong></div>' +
       '<div class="muted" style="margin-bottom: 8px;">' + esc(calc.impMathText) + '</div>' +
       '<div class="table-wrap"><table><thead><tr><th>Player</th><th>Breakdown</th><th class="num">Score</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
     box.classList.remove('hidden');
@@ -505,6 +612,156 @@
     }).join('');
   }
 
+  function renderShop() {
+    const sel = document.getElementById('selectShopPlayer');
+    const statusBox = document.getElementById('shopPlayerStatus');
+    const leaderBox = document.getElementById('shopTrophyLeaderBox');
+    const grid = document.getElementById('shopItemsGrid');
+    const ttList = document.getElementById('shopTimeTurnList');
+    if (!sel || !grid) return;
+
+    const rules = Scorer.getActiveRules(App.state);
+    const prevSelected = sel.value;
+    const actorPlayer = App.state.players.find(function (p) { return p.name === App.currentActor; });
+    const chosenId = App.state.players.some(function (p) { return p.id === prevSelected; })
+      ? prevSelected
+      : (actorPlayer ? actorPlayer.id : App.state.players[0].id);
+
+    sel.innerHTML = App.state.players.map(function (p) {
+      return '<option value="' + esc(p.id) + '"' + (p.id === chosenId ? ' selected' : '') + '>' +
+        esc(p.name) + ' (' + p.score + ' pts' + ((p.trophies || 0) > 0 ? ', 🏆×' + p.trophies : '') + ')' +
+      '</option>';
+    }).join('');
+
+    const player = App.state.players.find(function (p) { return p.id === chosenId; }) || App.state.players[0];
+    const nextTrophyCost = Scorer.getNextTrophyCost(player, rules);
+    const depText = player.deposit
+      ? ('💸 Active Deposit: ' + player.deposit.amount + ' → ' + player.deposit.payout + ' (' + (player.deposit.roundsRemaining <= 0 ? 'matures next round' : (player.deposit.roundsRemaining + 'r left')) + ')')
+      : 'No active deposit';
+    statusBox.innerHTML =
+      '<strong>' + esc(player.name) + '</strong> — Score: <strong>' + player.score.toLocaleString('en-US') + '</strong> | ' +
+      'Trophies: <strong>🏆 ' + (player.trophies || 0) + '</strong> (next at ' + nextTrophyCost.toLocaleString('en-US') + ') | ' +
+      'Time Turn: <strong>' + (player.timeTurn ? '⏱️ Held (1/1)' : 'None (0/1)') + '</strong><br>' +
+      '<span class="muted">' + esc(depText) + '</span>';
+
+    const tInfo = Scorer.getTrophyLeaderInfo(App.state.players);
+    if (tInfo.hasTrophies) {
+      const names = tInfo.leaders.map(function (p) { return p.name; }).join(' & ');
+      leaderBox.textContent = '🏆 Trophy Leader (Friday 20:00 Special Picker): ' + names + ' with ' + tInfo.maxTrophies + ' Trophy' + (tInfo.maxTrophies === 1 ? '' : 's') +
+        (tInfo.isTie ? ' (tied on score too — decide together!)' : '.');
+      leaderBox.classList.remove('hidden');
+    } else {
+      leaderBox.classList.add('hidden');
+    }
+
+    const canBuyTT = !player.timeTurn && player.score >= rules.timeTurnCost;
+    const ttReason = player.timeTurn
+      ? 'Already holding max 1 Time Turn'
+      : (player.score < rules.timeTurnCost ? ('Need ' + (rules.timeTurnCost - player.score).toLocaleString('en-US') + ' more pts') : '');
+
+    grid.innerHTML =
+      '<div class="shop-item-card">' +
+        '<div>' +
+          '<div class="shop-item-title">🏆 Trophy (גביע)</div>' +
+          '<div class="shop-item-price">Next Price: ' + nextTrophyCost.toLocaleString('en-US') + ' pts (+' + rules.trophyCostIncrement.toLocaleString('en-US') + ' per trophy)</div>' +
+          '<div class="muted" style="margin-top: 4px;">Automatically purchased the moment you reach ' + nextTrophyCost.toLocaleString('en-US') + '+ pts at the end of a round! The Trophy Leader picks the Friday night (Shabbat) Special Round.</div>' +
+        '</div>' +
+        '<button type="button" disabled class="small">Auto-Purchased at ' + nextTrophyCost.toLocaleString('en-US') + '+ pts</button>' +
+      '</div>' +
+      '<div class="shop-item-card">' +
+        '<div>' +
+          '<div class="shop-item-title">⏱️ Time Turn — משחזר</div>' +
+          '<div class="shop-item-price">Price: ' + rules.timeTurnCost.toLocaleString('en-US') + ' pts · Max 1 held</div>' +
+          '<div class="muted" style="margin-top: 4px;">Buy before a round. Activate after results are posted (before the next round) to revert ONLY your own score back to what it was before the round (cannot undo a Trophy).</div>' +
+        '</div>' +
+        '<button type="button" class="primary small" data-buy-timeturn="' + esc(player.id) + '"' + (canBuyTT ? '' : ' disabled') + '>' +
+          (canBuyTT ? ('Buy Time Turn (-' + rules.timeTurnCost.toLocaleString('en-US') + ' pts)') : esc(ttReason)) +
+        '</button>' +
+      '</div>' +
+      '<div class="shop-item-card" style="grid-column: 1 / -1; border-style: dashed;">' +
+        '<div class="muted" style="text-align: center;">🏪 More shop items coming soon!</div>' +
+      '</div>';
+
+    // Post-round Time Turn activation list
+    const lastResult = App.state.history.length > 0 ? App.state.history[0] : null;
+    if (!lastResult || !Array.isArray(lastResult.records)) {
+      ttList.innerHTML = '<div class="muted">No saved rounds yet. Time Turn can be activated right after a round is saved.</div>';
+      return;
+    }
+
+    const holders = App.state.players.filter(function (p) { return p.timeTurn; });
+    if (holders.length === 0) {
+      ttList.innerHTML = '<div class="muted">No player currently holds a Time Turn (⏱️).</div>';
+      return;
+    }
+
+    ttList.innerHTML = holders.map(function (p) {
+      const rec = lastResult.records.find(function (r) { return r.id === p.id; });
+      if (!rec) {
+        return '<div class="muted">' + esc(p.name) + ' holds a Time Turn, but was not in Round ' + lastResult.roundNumber + '.</div>';
+      }
+      if (rec.trophiesBought > 0) {
+        return '<div class="row-between"><span><strong>' + esc(p.name) + '</strong> — Cannot undo a Trophy bought in Round ' + lastResult.roundNumber + '.</span><button type="button" class="small" disabled>Blocked (Trophy)</button></div>';
+      }
+      if (rec.timeTurnUsed) {
+        return '<div class="muted">' + esc(p.name) + ' already activated Time Turn for Round ' + lastResult.roundNumber + '.</div>';
+      }
+      return '<div class="row-between">' +
+        '<span><strong>' + esc(p.name) + '</strong> (Round ' + lastResult.roundNumber + ': ' + rec.oldScore + ' → ' + p.score + ')</span>' +
+        '<button type="button" class="primary small" data-activate-timeturn="' + esc(p.id) + '">Activate Time Turn (→ ' + rec.oldScore + ')</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  function buyTimeTurn(playerId) {
+    const rules = Scorer.getActiveRules(App.state);
+    const player = App.state.players.find(function (p) { return p.id === playerId; });
+    const fb = document.getElementById('shopFeedback');
+    if (!player) return;
+    if (player.timeTurn) {
+      if (fb) fb.textContent = player.name + ' already holds a Time Turn (max 1).';
+      return;
+    }
+    if (player.score < rules.timeTurnCost) {
+      if (fb) fb.textContent = player.name + ' needs ' + rules.timeTurnCost + ' pts to buy Time Turn.';
+      return;
+    }
+    const oldScore = player.score;
+    player.score -= rules.timeTurnCost;
+    player.timeTurn = true;
+    App.addAudit('Shop', player.name + ' bought Time Turn (⏱️) for ' + rules.timeTurnCost + ' (' + oldScore + '→' + player.score + ')');
+    App.saveState(false);
+    App.renderAll();
+    if (fb) fb.textContent = '⏱️ ' + player.name + ' bought Time Turn (-' + rules.timeTurnCost + ' pts)!';
+  }
+
+  function activateTimeTurn(playerId) {
+    const player = App.state.players.find(function (p) { return p.id === playerId; });
+    const lastResult = App.state.history.length > 0 ? App.state.history[0] : null;
+    const fbShop = document.getElementById('shopFeedback');
+    const fbPlay = document.getElementById('actionFeedback');
+    if (!player || !player.timeTurn || !lastResult || !Array.isArray(lastResult.records)) return;
+    const rec = lastResult.records.find(function (r) { return r.id === player.id; });
+    if (!rec || rec.timeTurnUsed) return;
+    if (rec.trophiesBought > 0) {
+      const msg = 'Cannot use Time Turn: ' + player.name + ' bought a Trophy in Round ' + lastResult.roundNumber + '.';
+      if (fbShop) fbShop.textContent = msg;
+      if (fbPlay) fbPlay.textContent = msg;
+      return;
+    }
+
+    const beforeRevert = player.score;
+    player.score = rec.oldScore;
+    player.timeTurn = false;
+    rec.timeTurnUsed = true;
+    App.addAudit('Time Turn', player.name + ' activated Time Turn on Round ' + lastResult.roundNumber + ' (' + beforeRevert + '→' + player.score + ')');
+    App.saveState(false);
+    App.renderAll();
+    const okMsg = '⏱️ ' + player.name + ' activated Time Turn! Score reverted ' + beforeRevert + ' → ' + player.score + '.';
+    if (fbShop) fbShop.textContent = okMsg;
+    if (fbPlay) fbPlay.textContent = okMsg;
+  }
+
   function renderRulesTab() {
     const lang = App.prefs.rulesLang || 'en';
     document.getElementById('btnRulesLangEn').classList.toggle('primary', lang === 'en');
@@ -538,6 +795,12 @@
     document.getElementById('chkImpPayoutFromPot').checked = Boolean(rules.impPayoutFromPot);
     document.getElementById('chkImpExcludeBankFromAvg').checked = Boolean(rules.impExcludeBankFromAvg);
     document.getElementById('chkNoImpSingle').checked = Boolean(rules.noImpOnSinglePlayer);
+    const chkNoBankSingle = document.getElementById('chkNoBankSingle');
+    if (chkNoBankSingle) chkNoBankSingle.checked = Boolean(rules.noBankPayoutOnSinglePlayer);
+    const chkEnableBirthday = document.getElementById('chkEnableBirthday');
+    if (chkEnableBirthday) chkEnableBirthday.checked = Boolean(rules.enableBirthdayBonus);
+    const chkEnableDeposits = document.getElementById('chkEnableDeposits');
+    if (chkEnableDeposits) chkEnableDeposits.checked = Boolean(rules.enableDeposits);
     document.getElementById('chkAllowNegative').checked = Boolean(rules.allowNegativeScores);
     document.getElementById('chkEnablePrizeBank').checked = Boolean(rules.enablePrizeBank);
     document.getElementById('chkSkipSatMorning').checked = Boolean(rules.skipSaturdayMorning);
@@ -573,6 +836,7 @@
     renderHistory();
     renderAuditLog();
     renderSettings();
+    if (App.activeTab === 'shop') renderShop();
     if (App.activeTab === 'rules') renderRulesTab();
     if (App.activeTab === 'stats') Scorer.renderStats(App.state);
   };
@@ -608,6 +872,12 @@
       }
       if (ctx.isBribe && nums && nums.length >= 3) {
         inp.bribe = String(parseInt(nums[2], 10));
+      }
+
+      const depMatch = rest.match(/(?:פיקדון|deposit)\s*:?\s*(\d+)\s*(?:ל-?|for\s+)?(3|5)/i);
+      if (depMatch) {
+        inp.depositAmount = depMatch[1];
+        inp.depositTerm = depMatch[2];
       }
 
       const restLower = rest.toLowerCase();
@@ -728,7 +998,9 @@
           emoji: Scorer.EMOJIS[Math.floor(Math.random() * Scorer.EMOJIS.length)].id,
           bribe: ctx.isBribe && p.score > 0 ? String(Math.floor(Math.random() * Math.min(p.score, 500))) : '',
           snitchTarget: '',
-          snitchEmoji: ''
+          snitchEmoji: '',
+          depositAmount: '',
+          depositTerm: ''
         };
       });
       renderPlayerInputs();
@@ -749,6 +1021,7 @@
       if (!pid || !App.formInputs[pid]) return;
       if (e.target.getAttribute('data-num')) App.formInputs[pid].number = e.target.value;
       if (e.target.getAttribute('data-bribe')) App.formInputs[pid].bribe = e.target.value;
+      if (e.target.getAttribute('data-dep-amt')) App.formInputs[pid].depositAmount = e.target.value;
     });
     inputsContainer.addEventListener('change', function (e) {
       const pid = e.target.getAttribute('data-pid');
@@ -756,6 +1029,12 @@
       if (e.target.getAttribute('data-absent')) {
         App.formInputs[pid].absent = e.target.checked;
         renderPlayerInputs();
+      } else if (e.target.getAttribute('data-dep-term')) {
+        App.formInputs[pid].depositTerm = e.target.value;
+        if (!e.target.value) {
+          App.formInputs[pid].depositAmount = '';
+          renderPlayerInputs();
+        }
       } else if (e.target.getAttribute('data-snitch-target')) {
         App.formInputs[pid].snitchTarget = e.target.value;
         if (!e.target.value) {
@@ -802,7 +1081,7 @@
       }
 
       const prevSnapshot = {
-        players: App.state.players.map(function (p) { return { ...p }; }),
+        players: Scorer.clonePlayers(App.state.players),
         prizeBank: App.state.prizeBank,
         day: App.state.day,
         weekday: App.state.weekday,
@@ -814,7 +1093,11 @@
 
       calc.records.forEach(function (r) {
         const p = App.state.players.find(function (x) { return x.id === r.id; });
-        if (p) p.score = r.newScore;
+        if (p) {
+          p.score = r.newScore;
+          p.trophies = r.newTrophies || 0;
+          p.deposit = r.nextDeposit ? { ...r.nextDeposit } : null;
+        }
       });
       App.state.prizeBank = calc.prizeBankAfter;
 
@@ -919,7 +1202,7 @@
       if (App.state.history.length === 0) return;
       const last = App.state.history.shift();
       if (last && last.prevSnapshot) {
-        App.state.players = last.prevSnapshot.players.map(function (p) { return { ...p }; });
+        App.state.players = Scorer.clonePlayers(last.prevSnapshot.players);
         if (typeof last.prevSnapshot.prizeBank === 'number') App.state.prizeBank = last.prevSnapshot.prizeBank;
         App.state.day = last.prevSnapshot.day;
         if (typeof last.prevSnapshot.weekday === 'number') App.state.weekday = last.prevSnapshot.weekday;
@@ -942,9 +1225,11 @@
         const n = document.querySelector('input[data-edit-name="' + idx + '"]');
         const s = document.querySelector('input[data-edit-score="' + idx + '"]');
         const c = document.querySelector('input[data-edit-color="' + idx + '"]');
+        const t = document.querySelector('input[data-edit-trophies="' + idx + '"]');
         if (n) p.name = n.value;
         if (s) p.score = Math.round(Number(s.value) || 0);
         if (c) p.color = c.value;
+        if (t) p.trophies = Math.max(0, Math.floor(Number(t.value) || 0));
       });
     }
 
@@ -952,7 +1237,7 @@
       const panel = document.getElementById('quickEditPanel');
       panel.classList.toggle('hidden');
       if (!panel.classList.contains('hidden')) {
-        App.quickEditDraft = App.state.players.map(function (p) { return { ...p }; });
+        App.quickEditDraft = Scorer.clonePlayers(App.state.players);
         renderQuickEdit();
       }
     });
@@ -965,7 +1250,10 @@
         id: 'p' + Date.now().toString(36) + nextNum,
         name: 'Player ' + nextNum,
         score: 0,
-        color: Scorer.PLAYER_COLORS[(nextNum - 1) % Scorer.PLAYER_COLORS.length]
+        color: Scorer.PLAYER_COLORS[(nextNum - 1) % Scorer.PLAYER_COLORS.length],
+        trophies: 0,
+        timeTurn: false,
+        deposit: null
       });
       renderQuickEdit();
     });
@@ -1006,8 +1294,18 @@
             }
           }
           if (cleanScore !== old.score) changes.push(cleanName + ' score: ' + old.score + ' → ' + cleanScore);
+          const cleanTrophies = Math.max(0, Math.floor(Number(d.trophies) || 0));
+          if (cleanTrophies !== (old.trophies || 0)) changes.push(cleanName + ' trophies: ' + (old.trophies || 0) + ' → ' + cleanTrophies);
         }
-        return { id: d.id, name: cleanName, score: cleanScore, color: d.color };
+        return {
+          id: d.id,
+          name: cleanName,
+          score: cleanScore,
+          color: d.color,
+          trophies: Math.max(0, Math.floor(Number(d.trophies) || 0)),
+          timeTurn: Boolean(old ? old.timeTurn : d.timeTurn),
+          deposit: old && old.deposit ? { ...old.deposit } : null
+        };
       });
 
       App.state.players.forEach(function (p) {
@@ -1030,6 +1328,27 @@
       App.renderAll();
       document.getElementById('quickEditPanel').classList.add('hidden');
     });
+
+    const selShopPlayer = document.getElementById('selectShopPlayer');
+    if (selShopPlayer) {
+      selShopPlayer.addEventListener('change', renderShop);
+    }
+    const shopTab = document.getElementById('tab-shop');
+    if (shopTab) {
+      shopTab.addEventListener('click', function (e) {
+        const buyBtn = e.target.closest('button[data-buy-timeturn]');
+        const actBtn = e.target.closest('button[data-activate-timeturn]');
+        if (buyBtn) buyTimeTurn(buyBtn.getAttribute('data-buy-timeturn'));
+        if (actBtn) activateTimeTurn(actBtn.getAttribute('data-activate-timeturn'));
+      });
+    }
+    const ttBanner = document.getElementById('timeTurnBanner');
+    if (ttBanner) {
+      ttBanner.addEventListener('click', function (e) {
+        const actBtn = e.target.closest('button[data-activate-timeturn]');
+        if (actBtn) activateTimeTurn(actBtn.getAttribute('data-activate-timeturn'));
+      });
+    }
 
     document.getElementById('btnRulesLangEn').addEventListener('click', function () {
       App.prefs.rulesLang = 'en';
@@ -1090,6 +1409,12 @@
       rawRules.impExcludeBankFromAvg = document.getElementById('chkImpExcludeBankFromAvg').checked;
       rawRules.impPayoutPotCapMode = document.getElementById('selectImpPotCapMode').value;
       rawRules.noImpOnSinglePlayer = document.getElementById('chkNoImpSingle').checked;
+      const chkNoBankSingle = document.getElementById('chkNoBankSingle');
+      if (chkNoBankSingle) rawRules.noBankPayoutOnSinglePlayer = chkNoBankSingle.checked;
+      const chkEnableBirthday = document.getElementById('chkEnableBirthday');
+      if (chkEnableBirthday) rawRules.enableBirthdayBonus = chkEnableBirthday.checked;
+      const chkEnableDeposits = document.getElementById('chkEnableDeposits');
+      if (chkEnableDeposits) rawRules.enableDeposits = chkEnableDeposits.checked;
       rawRules.allowNegativeScores = document.getElementById('chkAllowNegative').checked;
       rawRules.enablePrizeBank = document.getElementById('chkEnablePrizeBank').checked;
       rawRules.skipSaturdayMorning = document.getElementById('chkSkipSatMorning').checked;

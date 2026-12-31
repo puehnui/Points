@@ -30,7 +30,8 @@
 
   const LEGACY_SNITCH_DEFAULTS = {
     snitchHit: '🕵️ {snitcher} הלשין על {target} ({emoji}) וגנב +{amount}!',
-    snitchMiss: '🕵️ {snitcher} הלשין על {target} ({emoji}) וטעה ({fee}- לקופה).'
+    snitchMiss: '🕵️ {snitcher} הלשין על {target} ({emoji}) וטעה ({fee}- לקופה).',
+    magnetCollision: '{names} נדבקו אחד לשני עם 🧲 ({penalty}-)!'
   };
 
   Scorer.normalizeTemplates = function (rawTpl) {
@@ -61,22 +62,40 @@
       avgBonusMultiplier: clampFloat(r.avgBonusMultiplier, d.avgBonusMultiplier, 0, 1000),
       avgTiePenalty: clampInt(r.avgTiePenalty, d.avgTiePenalty, 0, 1000000),
       impTiePenalty: clampInt(r.impTiePenalty, d.impTiePenalty, 0, 1000000),
+      doubleTiePenaltyCap: clampInt(r.doubleTiePenaltyCap, d.doubleTiePenaltyCap, 0, 1000000),
       impProximityRange: clampInt(r.impProximityRange, d.impProximityRange, 0, 500),
       impProximityPenalty: clampInt(r.impProximityPenalty, d.impProximityPenalty, 0, 1000000),
       bankSoloBonus: clampInt(r.bankSoloBonus, d.bankSoloBonus, 0, 1000000),
       rpsSoloBonus: clampInt(r.rpsSoloBonus, d.rpsSoloBonus, 0, 1000000),
       rpsTrianglePenalty: clampInt(r.rpsTrianglePenalty, d.rpsTrianglePenalty, 0, 1000000),
+      rpsScoreMultiplier: clampFloat(r.rpsScoreMultiplier, d.rpsScoreMultiplier, 0, 10),
       magnetStealAmount: clampInt(r.magnetStealAmount, d.magnetStealAmount, 0, 1000000),
       magnetMissPenalty: clampInt(r.magnetMissPenalty, d.magnetMissPenalty, 0, 1000000),
       magnetCollisionPenalty: clampInt(r.magnetCollisionPenalty, d.magnetCollisionPenalty, 0, 1000000),
-      absentPenalty: clampInt(r.absentPenalty, d.absentPenalty, 0, 1000000),
+      magnetCollisionDivisor: clampFloat(r.magnetCollisionDivisor, d.magnetCollisionDivisor, 1, 10),
+      absentPenaltyPct: clampFloat(r.absentPenaltyPct, d.absentPenaltyPct, 0, 100),
+      absentPenaltyMin: clampInt(r.absentPenaltyMin, d.absentPenaltyMin, 0, 1000000),
+      absentPenaltyMax: clampInt(r.absentPenaltyMax, d.absentPenaltyMax, 0, 1000000),
       nearAvgRange: clampInt(r.nearAvgRange, d.nearAvgRange, 0, 100),
+      nearAvgPotPercent: clampFloat(r.nearAvgPotPercent, d.nearAvgPotPercent, 0, 100),
+      divisionBankSharePct: clampFloat(r.divisionBankSharePct, d.divisionBankSharePct, 0, 100),
       allowNegativeScores: typeof r.allowNegativeScores === 'boolean' ? r.allowNegativeScores : d.allowNegativeScores,
       enablePrizeBank: typeof r.enablePrizeBank === 'boolean' ? r.enablePrizeBank : d.enablePrizeBank,
       noImpOnSinglePlayer: typeof r.noImpOnSinglePlayer === 'boolean' ? r.noImpOnSinglePlayer : d.noImpOnSinglePlayer,
+      noBankPayoutOnSinglePlayer: typeof r.noBankPayoutOnSinglePlayer === 'boolean' ? r.noBankPayoutOnSinglePlayer : d.noBankPayoutOnSinglePlayer,
       impPayoutFromPot: typeof r.impPayoutFromPot === 'boolean' ? r.impPayoutFromPot : d.impPayoutFromPot,
       impExcludeBankFromAvg: typeof r.impExcludeBankFromAvg === 'boolean' ? r.impExcludeBankFromAvg : d.impExcludeBankFromAvg,
       impPayoutPotCapMode: r.impPayoutPotCapMode === 'topup' ? 'topup' : 'cap',
+      enableBirthdayBonus: typeof r.enableBirthdayBonus === 'boolean' ? r.enableBirthdayBonus : d.enableBirthdayBonus,
+      birthdayBonusAmount: clampInt(r.birthdayBonusAmount, d.birthdayBonusAmount, 0, 1000000),
+      trophyBaseCost: clampInt(r.trophyBaseCost, d.trophyBaseCost, 100, 10000000),
+      trophyCostIncrement: clampInt(r.trophyCostIncrement, d.trophyCostIncrement, 0, 10000000),
+      timeTurnCost: clampInt(r.timeTurnCost, d.timeTurnCost, 0, 10000000),
+      enableDeposits: typeof r.enableDeposits === 'boolean' ? r.enableDeposits : d.enableDeposits,
+      depositMaxPercent: clampFloat(r.depositMaxPercent, d.depositMaxPercent, 1, 100),
+      depositMaxAmount: clampInt(r.depositMaxAmount, d.depositMaxAmount, 1, 10000000),
+      depositMult3: clampFloat(r.depositMult3, d.depositMult3, 1, 10),
+      depositMult5: clampFloat(r.depositMult5, d.depositMult5, 1, 10),
       skipSaturdayMorning: typeof r.skipSaturdayMorning === 'boolean' ? r.skipSaturdayMorning : d.skipSaturdayMorning,
       enableSpecialRounds: typeof r.enableSpecialRounds === 'boolean' ? r.enableSpecialRounds : d.enableSpecialRounds,
       snitchMode: ['morning', 'all', 'off'].includes(r.snitchMode) ? r.snitchMode : d.snitchMode,
@@ -252,13 +271,83 @@
     };
   };
 
+  Scorer.computeAbsentPenalty = function (score, rules) {
+    const s = Math.max(0, Number(score) || 0);
+    const pct = rules.absentPenaltyPct;
+    const afterPct = s > 0 ? Math.ceil(s * (1 - pct / 100)) : 0;
+    const pctLoss = Math.max(0, s - afterPct);
+    const minP = rules.absentPenaltyMin;
+    const maxP = Math.max(minP, rules.absentPenaltyMax);
+    return Math.min(maxP, Math.max(minP, pctLoss));
+  };
+
+  Scorer.getNextTrophyCost = function (player, rules) {
+    const count = (player && typeof player.trophies === 'number' && player.trophies > 0) ? Math.floor(player.trophies) : 0;
+    return rules.trophyBaseCost + count * rules.trophyCostIncrement;
+  };
+
+  Scorer.getMaxDeposit = function (score, rules) {
+    const s = Math.max(0, Number(score) || 0);
+    const pctCap = Math.floor(s * (rules.depositMaxPercent / 100));
+    return Math.min(rules.depositMaxAmount, pctCap);
+  };
+
+  Scorer.getTrophyLeaderInfo = function (players) {
+    const list = Array.isArray(players) ? players : [];
+    if (list.length === 0) return { leaders: [], maxTrophies: 0, isTie: false, hasTrophies: false };
+    const maxTrophies = Math.max.apply(null, list.map(function (p) { return p.trophies || 0; }));
+    const topTrophy = list.filter(function (p) { return (p.trophies || 0) === maxTrophies; });
+    if (topTrophy.length <= 1) {
+      return { leaders: topTrophy, maxTrophies: maxTrophies, isTie: false, hasTrophies: maxTrophies > 0 };
+    }
+    const maxScore = Math.max.apply(null, topTrophy.map(function (p) { return p.score || 0; }));
+    const topBoth = topTrophy.filter(function (p) { return (p.score || 0) === maxScore; });
+    return {
+      leaders: topBoth,
+      maxTrophies: maxTrophies,
+      isTie: topBoth.length > 1,
+      hasTrophies: maxTrophies > 0
+    };
+  };
+
+  Scorer.normalizeDeposit = function (raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const amount = Math.round(Number(raw.amount) || 0);
+    const term = Number(raw.term) === 5 ? 5 : (Number(raw.term) === 3 ? 3 : 0);
+    if (amount <= 0 || !term) return null;
+    const roundsRemaining = Math.max(0, Math.floor(Number(raw.roundsRemaining) || 0));
+    const multiplier = (typeof raw.multiplier === 'number' && raw.multiplier > 0)
+      ? raw.multiplier : (term === 5 ? 2 : 1.5);
+    const payout = (typeof raw.payout === 'number' && raw.payout > 0)
+      ? Math.round(raw.payout) : Math.ceil(amount * multiplier);
+    return {
+      amount: amount,
+      term: term,
+      roundsRemaining: roundsRemaining,
+      multiplier: multiplier,
+      payout: payout,
+      createdRound: Math.max(1, Math.floor(Number(raw.createdRound) || 1))
+    };
+  };
+
+  Scorer.clonePlayers = function (players) {
+    return (players || []).map(function (p) {
+      return {
+        ...p,
+        trophies: p.trophies || 0,
+        timeTurn: Boolean(p.timeTurn),
+        deposit: p.deposit ? { ...p.deposit } : null
+      };
+    });
+  };
+
   Scorer.createDefaultState = function () {
     return {
       players: [
-        { id: 'p1', name: 'Player 1', score: 0, color: Scorer.PLAYER_COLORS[0] },
-        { id: 'p2', name: 'Player 2', score: 0, color: Scorer.PLAYER_COLORS[1] },
-        { id: 'p3', name: 'Player 3', score: 0, color: Scorer.PLAYER_COLORS[2] },
-        { id: 'p4', name: 'Player 4', score: 0, color: Scorer.PLAYER_COLORS[3] }
+        { id: 'p1', name: 'Player 1', score: 0, color: Scorer.PLAYER_COLORS[0], trophies: 0, timeTurn: false, deposit: null },
+        { id: 'p2', name: 'Player 2', score: 0, color: Scorer.PLAYER_COLORS[1], trophies: 0, timeTurn: false, deposit: null },
+        { id: 'p3', name: 'Player 3', score: 0, color: Scorer.PLAYER_COLORS[2], trophies: 0, timeTurn: false, deposit: null },
+        { id: 'p4', name: 'Player 4', score: 0, color: Scorer.PLAYER_COLORS[3], trophies: 0, timeTurn: false, deposit: null }
       ],
       prizeBank: 0,
       day: 1,
@@ -306,7 +395,10 @@
           score: allowNeg ? rawScore : Math.max(0, rawScore),
           color: (p && typeof p.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.color))
             ? p.color
-            : Scorer.PLAYER_COLORS[i % Scorer.PLAYER_COLORS.length]
+            : Scorer.PLAYER_COLORS[i % Scorer.PLAYER_COLORS.length],
+          trophies: (p && typeof p.trophies === 'number' && Number.isFinite(p.trophies) && p.trophies >= 0) ? Math.floor(p.trophies) : 0,
+          timeTurn: Boolean(p && p.timeTurn),
+          deposit: Scorer.normalizeDeposit(p && p.deposit)
         };
       });
     }

@@ -158,8 +158,8 @@ h3 { font-size: 14px; margin: 0 0 8px 0; font-weight: 700; }
 /* Navigation Tabs */
 .tab-bar {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
   margin-bottom: var(--gap);
   position: sticky;
   top: 6px;
@@ -682,4 +682,85 @@ body.compact .player-card { padding: 8px; margin-bottom: 8px; }
 .sub-details {
   margin-top: 10px;
   background: var(--surface-alt);
+}
+
+/* Shop, Trophies, Deposits & Time Turn */
+.trophy-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  margin-left: 5px;
+  border-radius: 999px;
+  background: var(--bank-bg);
+  border: 1px solid var(--bank-border);
+  color: var(--bank-text);
+  vertical-align: middle;
+}
+
+.item-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  margin-left: 5px;
+  border-radius: 999px;
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  color: var(--info-text);
+  vertical-align: middle;
+}
+
+.deposit-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  margin-left: 5px;
+  border-radius: 999px;
+  background: var(--synced-bg);
+  border: 1px solid var(--synced-border);
+  color: var(--synced-text);
+  vertical-align: middle;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 560px) {
+  .shop-grid { grid-template-columns: 1fr; }
+}
+
+.shop-item-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shop-item-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.shop-item-price {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--bank-text);
+}
+
+.timeturn-banner {
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  color: var(--info-text);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
 }

@@ -68,18 +68,21 @@
       out.push('• בחירות שחקנים (סכום ' + sumExpr + ' = ' + calc.S + ', ממוצע ceil(' + calc.S + '/' + active.length + ') = ' + calc.A + ', שארית ' + calc.S + '%' + remDiv + ' = ' + calc.rem + '):');
       records.forEach(function (r) {
         if (r.absent) {
-          out.push('  - ' + r.name + ': נעדר (' + fmtNum(rules.absentPenalty) + '- לקופה)');
+          const absPen = typeof r.absentPenaltyApplied === 'number' ? r.absentPenaltyApplied : Scorer.computeAbsentPenalty(r.oldScore, rules);
+          const depForf = r.depositForfeited ? (' + הפסד פיקדון ' + fmtNum(r.depositForfeited.amount)) : '';
+          out.push('  - ' + r.name + ': נעדר (' + fmtNum(absPen) + '- לקופה' + depForf + ') ← ' + fmtNum(r.oldScore) + ' → ' + fmtNum(r.newScore));
           return;
         }
         const emU = EMOJI_MAP[r.emoji] ? EMOJI_MAP[r.emoji].unicode : r.emoji;
         const dist = typeof r.dist === 'number' ? r.dist : Math.abs(r.number - calc.A);
         const impTag = r.isImp ? ' [אימפוסטר]' : '';
         const bribeTag = r.bribePaid > 0 ? (' | שוחד ' + fmtNum(r.bribePaid)) : '';
+        const depTag = r.depositPlaced > 0 ? (' | פיקדון ' + fmtNum(r.depositPlaced) + ' ל-' + r.depositTerm) : '';
         const dStr = r.delta > 0 ? ('+' + fmtNum(r.delta)) : fmtNum(r.delta);
-        out.push('  - ' + r.name + impTag + ': מספר ' + r.number + ' (מרחק ' + dist + '), שארית ' + r.remainder + ', ' + emU + bribeTag + ' ← ' + fmtNum(r.oldScore) + ' → ' + fmtNum(r.newScore) + ' (' + dStr + ')');
+        out.push('  - ' + r.name + impTag + ': מספר ' + r.number + ' (מרחק ' + dist + '), שארית ' + r.remainder + ', ' + emU + depTag + bribeTag + ' ← ' + fmtNum(r.oldScore) + ' → ' + fmtNum(r.newScore) + ' (' + dStr + ')');
       });
     } else if (records.length > 0) {
-      out.push('• כל השחקנים נעדרו (' + fmtNum(rules.absentPenalty) + '- לקופה לכל אחד).');
+      out.push('• כל השחקנים נעדרו (10% מהניקוד, מינימום ' + fmtNum(rules.absentPenaltyMin) + ' ומקסימום ' + fmtNum(rules.absentPenaltyMax) + ').');
     }
 
     // 2. Remainder & Average math
@@ -108,11 +111,17 @@
     // Exact / Near Avg Prize Bank Payout
     if (!isExtreme && rules.enablePrizeBank && calc.bankPayoutType && Array.isArray(calc.bankPayoutWinners) && calc.bankPayoutWinners.length > 0) {
       const share = calc.prizeBankPaid > 0 ? Math.ceil(calc.prizeBankPaid / calc.bankPayoutWinners.length) : 0;
+      const wonVerb = calc.bankPayoutWinners.length === 1 ? 'זכה' : 'זכו';
       if (calc.bankPayoutType === 'exact') {
-        out.push('• קופה — בול בממוצע (מרחק 0): ' + fmtList(calc.bankPayoutWinners) + (calc.prizeBankPaid > 0 ? (' זכו ב-100% מהקופה (' + fmtNum(calc.prizeBankPaid) + (calc.bankPayoutWinners.length > 1 ? ', ' + fmtNum(share) + ' לכל אחד' : '') + ').') : ' (הקופה הייתה 0).'));
+        out.push('• קופה — בול בממוצע (מרחק 0): ' + fmtList(calc.bankPayoutWinners) + (calc.prizeBankPaid > 0 ? (' ' + wonVerb + ' ב-100% מהקופה (' + fmtNum(calc.prizeBankPaid) + (calc.bankPayoutWinners.length > 1 ? ', ' + fmtNum(share) + ' לכל אחד' : '') + ').') : ' (הקופה הייתה 0).'));
       } else if (calc.bankPayoutType === 'near') {
-        out.push('• קופה — קרוב לממוצע (מרחק ≤' + effNearRange + '): ' + fmtList(calc.bankPayoutWinners) + (calc.prizeBankPaid > 0 ? (' זכו ב-50% מהקופה (' + fmtNum(calc.prizeBankPaid) + (calc.bankPayoutWinners.length > 1 ? ', ' + fmtNum(share) + ' לכל אחד' : '') + ').') : ' (הקופה הייתה 0).'));
+        out.push('• קופה — קרוב לממוצע (מרחק ≤' + effNearRange + '): ' + fmtList(calc.bankPayoutWinners) + (calc.prizeBankPaid > 0 ? (' ' + wonVerb + ' ב-' + rules.nearAvgPotPercent + '% מהקופה (' + fmtNum(calc.prizeBankPaid) + (calc.bankPayoutWinners.length > 1 ? ', ' + fmtNum(share) + ' לכל אחד' : '') + ').') : ' (הקופה הייתה 0).'));
       }
+    } else if (rules.noBankPayoutOnSinglePlayer && active.length === 1 && !isExtreme) {
+      out.push('• סבב שחקן יחיד: אין זכיות מהקופה (בול/קרוב לממוצע).');
+    }
+    if (Array.isArray(calc.doubleTieCappedNames) && calc.doubleTieCappedNames.length > 0) {
+      out.push('• תקרת התנגשות כפולה (תיקו ממוצע + תיקו אימפוסטר): ' + fmtList(calc.doubleTieCappedNames) + ' שילמו מקסימום ' + fmtNum(rules.doubleTiePenaltyCap) + '- סה"כ.');
     }
 
     // 3. Impostor, Ties, Proximity, Hunters, Extreme
@@ -124,9 +133,10 @@
       if (effProxRange > 0 && !(isExtreme && sr.extreme.cancelImpProx)) {
         const proxList = activeNonImp.filter(function (r) { return Math.abs(impRec.number - r.number) <= effProxRange; });
         if (proxList.length > 0) {
+          const lostVerb = proxList.length === 1 ? 'הפסיד' : 'הפסידו';
           out.push('• קרבת אימפוסטר (±' + effProxRange + ' מ-' + impRec.number + '): ' +
             fmtList(proxList.map(function (r) { return r.name + ' (' + r.number + ', הפרש ' + Math.abs(impRec.number - r.number) + ')'; })) +
-            ' הפסידו ' + fmtNum(rules.impProximityPenalty) + '-.');
+            ' ' + lostVerb + ' ' + fmtNum(rules.impProximityPenalty) + '-.');
         }
       }
       if (isHunters && calc.impCaught && Array.isArray(calc.hunterNames) && calc.hunterNames.length > 0) {
@@ -196,9 +206,10 @@
       const desc = magnetActive.map(function (r) {
         if (isHunters && hunterNameSet.has(r.name)) return r.name + ' (צייד +' + fmtNum(sr.hunters.reward) + ')';
         if (r.isImp) return r.name + ' (אימפוסטר)';
-        return r.name;
+        if (r.magnetCollisionType === 'div') return r.name + ' (÷' + rules.magnetCollisionDivisor + ', ' + fmtNum(r.divisionLoss) + '-)';
+        return r.name + ' (' + fmtNum(rules.magnetCollisionPenalty) + '-)';
       });
-      out.push('• התנגשות מגנטים 🧲: ' + fmtList(desc) + ' (קנס ' + fmtNum(rules.magnetCollisionPenalty) + '-).');
+      out.push('• התנגשות מגנטים 🧲: ' + fmtList(desc) + '.');
     }
 
     const rpsActive = active.filter(function (r) { return EMOJI_MAP[r.emoji] && EMOJI_MAP[r.emoji].group === 'rps'; });
@@ -216,12 +227,39 @@
       if (winSym) {
         const winners = rpsActive.filter(function (r) { return r.emoji === winSym; });
         const losers = rpsActive.filter(function (r) { return r.emoji !== winSym; });
-        const winGain = losers.reduce(function (s, r) { return s + Math.max(0, r.workingScore !== undefined ? r.workingScore : r.oldScore); }, 0);
-        const loseAmt = winners.reduce(function (s, r) { return s + Math.max(0, r.workingScore !== undefined ? r.workingScore : r.oldScore); }, 0);
-        out.push('• קרב אבן-נייר-מספריים: ' + fmtList(winners.map(function (r) { return r.name + ' ' + EMOJI_MAP[r.emoji].unicode; })) + ' (+' + fmtNum(winGain) + ') ניצחו את ' + fmtList(losers.map(function (r) { return r.name + ' ' + EMOJI_MAP[r.emoji].unicode; })) + ' (' + fmtNum(loseAmt) + '-).');
+        const winGain = typeof calc.rpsWinGain === 'number' ? calc.rpsWinGain
+          : Math.ceil((losers.reduce(function (s, r) { return s + Math.max(0, r.workingScore !== undefined ? r.workingScore : r.oldScore); }, 0) / losers.length) * rules.rpsScoreMultiplier);
+        const loseAmt = typeof calc.rpsLoseAmt === 'number' ? calc.rpsLoseAmt
+          : Math.ceil((winners.reduce(function (s, r) { return s + Math.max(0, r.workingScore !== undefined ? r.workingScore : r.oldScore); }, 0) / winners.length) * rules.rpsScoreMultiplier);
+        out.push('• קרב אבן-נייר-מספריים (חצי מממוצע הצד השני): ' + fmtList(winners.map(function (r) { return r.name + ' ' + EMOJI_MAP[r.emoji].unicode; })) + ' (+' + fmtNum(winGain) + ') ניצחו את ' + fmtList(losers.map(function (r) { return r.name + ' ' + EMOJI_MAP[r.emoji].unicode; })) + ' (' + fmtNum(loseAmt) + '-).');
       }
     } else if (rpsSymbols.length === 3) {
       out.push('• משולש אבן-נייר-מספריים: ' + fmtList(rpsActive.map(function (r) { return r.name + ' ' + EMOJI_MAP[r.emoji].unicode; })) + ' הפסידו ' + fmtNum(rules.rpsTrianglePenalty) + '- כל אחד.');
+    }
+
+    // 4b. Deposits, Birthday Bonus & Trophies
+    if (Array.isArray(calc.depositEvents) && calc.depositEvents.length > 0) {
+      calc.depositEvents.forEach(function (ev) {
+        if (ev.type === 'mature') {
+          out.push('• פירעון פיקדון 💸: ' + ev.playerName + ' קיבל +' + fmtNum(ev.payout) + ' מהבנק (הפקיד ' + fmtNum(ev.amount) + ' ל-' + ev.term + ' סבבים).');
+        } else if (ev.type === 'bankrupt') {
+          out.push('• פשיטת רגל בבנק 💸: ' + ev.playerName + ' לא קיבל החזר על הפיקדון (' + fmtNum(ev.payout) + ' נדרש) — הכסף נשאר בבנק.');
+        } else if (ev.type === 'forfeit') {
+          out.push('• הפסד פיקדון (נעדר) 💸: ' + ev.playerName + ' הפסיד פיקדון של ' + fmtNum(ev.amount) + ' לבנק.');
+        } else if (ev.type === 'place') {
+          out.push('• הפקדה חדשה 💸: ' + ev.playerName + ' הפקיד ' + fmtNum(ev.amount) + ' ל-' + ev.term + ' סבבים (החזר צפוי ' + fmtNum(ev.payout) + ').');
+        }
+      });
+    }
+    if (Array.isArray(calc.birthdayEvents) && calc.birthdayEvents.length > 0) {
+      calc.birthdayEvents.forEach(function (ev) {
+        out.push('• מזל טוב 🥳: ' + ev.playerName + ' סיים ב-' + fmtNum(ev.triggerScore) + ' וקיבל +' + fmtNum(ev.amount) + ' מהבנק' + (ev.capped ? ' (הוגבל לקופה)' : '') + '.');
+      });
+    }
+    if (Array.isArray(calc.trophyEvents) && calc.trophyEvents.length > 0) {
+      calc.trophyEvents.forEach(function (ev) {
+        out.push('• גביע אוטומטי 🏆: ' + ev.playerName + ' קנה ' + (ev.bought > 1 ? (ev.bought + ' גביעים ') : 'גביע ') + 'ב-' + fmtNum(ev.spent) + ' (סה"כ ' + ev.newTrophies + ', הבא ב-' + fmtNum(ev.nextCost) + ').');
+      });
     }
 
     // 5. Bribe & Snitching details
@@ -252,10 +290,244 @@
     // 6. Prize Bank flow
     if (rules.enablePrizeBank && typeof calc.prizeBankAfter === 'number') {
       const parts = [fmtNum(calc.prizeBankBefore)];
-      if (calc.roundBankAdded > 0) parts.push('+' + fmtNum(calc.roundBankAdded) + ' קנסות/עמלות');
+      if (calc.depositPayoutTotal > 0) parts.push('-' + fmtNum(calc.depositPayoutTotal) + ' פירעון פיקדונות');
+      if (calc.roundBankAdded > 0) parts.push('+' + fmtNum(calc.roundBankAdded) + ' קנסות/הפקדות (חלוקות ' + rules.divisionBankSharePct + '%)');
       if (calc.prizeBankPaid > 0) parts.push('-' + fmtNum(calc.prizeBankPaid) + ' זכייה בממוצע');
       if (calc.impPotTaken > 0) parts.push('-' + fmtNum(calc.impPotTaken) + ' אימפוסטר');
+      if (calc.birthdayBankPaid > 0) parts.push('-' + fmtNum(calc.birthdayBankPaid) + ' מתנות יומולדת');
       out.push('• תנועת קופה 🏦: ' + parts.join(' ') + ' = ' + fmtNum(calc.prizeBankAfter) + '.');
+    }
+
+    // 7. Complete per-player point-by-point audit (explains every single point gained, lost, capped, blocked, or NOT awarded)
+    if (records.length > 0) {
+      out.push('');
+      out.push('פירוט חשבון מלא לכל שחקן (למה כל נקודה התקבלה/ירדה/לא התקבלה) 📋:');
+      const closestIds = new Set();
+      if (active.length > 0) {
+        const minD = Math.min.apply(null, active.map(function (x) { return typeof x.dist === 'number' ? x.dist : Math.abs(x.number - calc.A); }));
+        active.forEach(function (x) {
+          const d = typeof x.dist === 'number' ? x.dist : Math.abs(x.number - calc.A);
+          if (d === minD) closestIds.add(x.id);
+        });
+      }
+      const impTieNameSet = new Set(Array.isArray(calc.impTieNames) ? calc.impTieNames : []);
+      const snitchHitsBySnitcher = {};
+      const snitchMissBySnitcher = {};
+      const snitchHitsByTarget = {};
+      if (Array.isArray(calc.snitchEvents)) {
+        calc.snitchEvents.forEach(function (ev) {
+          if (ev.hit) {
+            if (!snitchHitsBySnitcher[ev.snitcherId]) snitchHitsBySnitcher[ev.snitcherId] = [];
+            snitchHitsBySnitcher[ev.snitcherId].push(ev);
+            if (!snitchHitsByTarget[ev.targetId]) snitchHitsByTarget[ev.targetId] = [];
+            snitchHitsByTarget[ev.targetId].push(ev);
+          } else {
+            if (!snitchMissBySnitcher[ev.snitcherId]) snitchMissBySnitcher[ev.snitcherId] = [];
+            snitchMissBySnitcher[ev.snitcherId].push(ev);
+          }
+        });
+      }
+
+      records.forEach(function (r) {
+        const dStr = r.delta > 0 ? ('+' + fmtNum(r.delta)) : fmtNum(r.delta);
+        const headerTag = r.absent ? ' [נעדר]' : (r.isImp ? ' [אימפוסטר 🗡️]' : '');
+        out.push('*' + r.name + '*' + headerTag + ' (' + fmtNum(r.oldScore) + ' → ' + fmtNum(r.newScore) + ', ' + dStr + '):');
+
+        if (r.absent) {
+          const absPen = typeof r.absentPenaltyApplied === 'number' ? r.absentPenaltyApplied : Scorer.computeAbsentPenalty(r.oldScore, rules);
+          const rawPctLoss = r.oldScore > 0 ? (r.oldScore - Math.ceil(r.oldScore * (1 - rules.absentPenaltyPct / 100))) : 0;
+          let reason = rules.absentPenaltyPct + '% מ-' + fmtNum(r.oldScore) + ' = ' + fmtNum(rawPctLoss);
+          if (rawPctLoss < rules.absentPenaltyMin) reason += ' < מינימום ' + fmtNum(rules.absentPenaltyMin) + ' ← קנס ' + fmtNum(absPen) + '-';
+          else if (rawPctLoss > rules.absentPenaltyMax) reason += ' > מקסימום ' + fmtNum(rules.absentPenaltyMax) + ' ← קנס ' + fmtNum(absPen) + '-';
+          else reason += ' (עיגול למעלה של הניקוד שנותר) ← קנס ' + fmtNum(absPen) + '-';
+          out.push('  • קנס היעדרות: ' + reason + (r.newScore === 0 && !rules.allowNegativeScores && r.oldScore < absPen ? ' (נעצר ברצפת 0, לקופה נכנסו ' + fmtNum(r.bankContrib) + ')' : '') + '.');
+          if (r.depositForfeited) {
+            out.push('  • הפסד פיקדון: הפיקדון הפעיל (' + fmtNum(r.depositForfeited.amount) + ', החזר צפוי ' + fmtNum(r.depositForfeited.payout) + ') בוטל ונשאר בבנק עקב היעדרות.');
+          }
+          if (r.newScore > 0 && r.newScore % 1000 === 0 && rules.enableBirthdayBonus) {
+            out.push('  • ללא מתנת יומולדת 000: שחקן נעדר אינו זכאי למענק.');
+          }
+          return;
+        }
+
+        const steps = [];
+
+        // A. Pre-round Deposit maturation / bankruptcy / new deposit / bribe / snitch fee
+        if (r.depositMaturedPaid > 0) {
+          steps.push('פירעון פיקדון לפני החישובים: +' + fmtNum(r.depositMaturedPaid) + ' (יתרה ' + fmtNum(r.oldScore + r.depositMaturedPaid) + ')');
+        } else if (r.depositBankrupted) {
+          steps.push('פירעון פיקדון בוטל (0+): פשיטת רגל בבנק (נדרש ' + fmtNum(calc.depositTotalOwed) + ', היה בקופה ' + fmtNum(calc.prizeBankBefore) + ')');
+        }
+        if (r.depositPlaced > 0) {
+          steps.push('הפקדה חדשה מראש: ' + fmtNum(r.depositPlaced) + '- ל-' + r.depositTerm + ' סבבים (החזר צפוי ' + fmtNum(r.nextDeposit ? r.nextDeposit.payout : 0) + ', מוגן מחלוקות)');
+        } else if (r.nextDeposit) {
+          steps.push('פיקדון קיים פעיל: ' + fmtNum(r.nextDeposit.amount) + ' → ' + fmtNum(r.nextDeposit.payout) + ' (נותרו ' + r.nextDeposit.roundsRemaining + ' סבבים)');
+        }
+        if (r.bribePaid > 0) {
+          steps.push('שוחד מראש לקופה: ' + fmtNum(r.bribePaid) + '- (מגן עד ' + fmtNum(r.bribeShieldTotal || 0) + ')');
+        }
+        if (r.snitchFeePaid > 0) {
+          steps.push('עמלת הלשנה לקופה: ' + fmtNum(r.snitchFeePaid) + '-');
+        }
+
+        // B. If Impostor, explain pre-reset + reset base + Imp payout separately
+        if (r.isImp) {
+          if (Array.isArray(r.preResetNotes) && r.preResetNotes.length > 0) {
+            steps.push('חישוב טרום-איפוס (' + r.preResetNotes.join(', ') + ') ← בוטל ואופס כי נבחר לאימפוסטר (השפעותיו על אחרים ועל הקופה נשמרות)');
+          } else {
+            steps.push('נבחר לאימפוסטר ← התאפס לפני תגמול אימפוסטר');
+          }
+          const postDepBase = r.oldScore + (r.depositMaturedPaid || 0) - (r.depositPlaced || 0);
+          const nonRefBribe = (isBribe && sr.bribe.nonRefundableForImp) ? (r.bribePaid || 0) : 0;
+          const resetBase = postDepBase - nonRefBribe - (r.snitchFeePaid || 0);
+          if (r.depositPlaced > 0 || nonRefBribe > 0 || r.snitchFeePaid > 0) {
+            steps.push('בסיס איפוס: ' + fmtNum(resetBase) + ' (הפקדות/שוחד/עמלת הלשנה ששולמו מראש אינם מוחזרים באיפוס)');
+          }
+          if (isHunters && calc.impCaught) {
+            steps.push('נתפס ע"י הציידים: קנס כלא ' + fmtNum(sr.hunters.impFine) + '- לקופה' + (sr.hunters.jailCancelsImpPayout ? ' + ביטול תגמול פסיבי' : (' + תגמול פסיבי +' + fmtNum(r.bonuses || 0))));
+          } else if (isExtreme) {
+            steps.push('בונוס אקסטרים לאימפוסטר: +' + fmtNum(r.bonuses || 0));
+          } else {
+            const actualPay = r.bonuses || 0;
+            const rawPay = typeof calc.impPassiveRaw === 'number' ? calc.impPassiveRaw : actualPay;
+            let payDesc = 'תגמול פסיבי לאימפוסטר: +' + fmtNum(actualPay);
+            if (actualPay < rawPay) payDesc += ' (הממוצע היה ' + fmtNum(rawPay) + ' אך הוגבל למה שנשאר בקופה)';
+            else if (calc.impPotTaken > 0) payDesc += ' (נגנב מהקופה)';
+            steps.push(payDesc);
+          }
+        } else {
+          // Non-Impostor full point-by-point audit
+          // 1. Remainder
+          if (r.remainder === calc.rem) {
+            steps.push('שארית (' + calc.rem + '): ניחש נכון ← +' + fmtNum(Math.ceil(calc.S * effRemMult)));
+          } else {
+            steps.push('שארית: לא קיבל (ניחש ' + r.remainder + ', בפועל ' + calc.rem + ')');
+          }
+
+          // 2. Average & Imp Ties
+          const isClosest = closestIds.has(r.id);
+          const gotImpTie = impTieNameSet.has(r.name) && !(isExtreme && sr.extreme.cancelImpTiePenalty);
+          if (isExtreme) {
+            if (isClosest) steps.push('אקסטרים (הכי קרוב לממוצע ' + calc.A + '): ' + fmtNum(sr.extreme.closestPenalty) + '-');
+            else steps.push('אקסטרים: לא הכי קרוב לממוצע (מרחק ' + r.dist + ') ← ללא קנס ממוצע');
+          } else if (r.doubleTieCapped) {
+            steps.push('תיקו ממוצע + תיקו אימפוסטר: קנס מאוחד ' + fmtNum(rules.doubleTiePenaltyCap) + '- בלבד (תקרת התנגשות כפולה במקום ' + fmtNum(rules.avgTiePenalty + rules.impTiePenalty) + '-)');
+          } else {
+            if (isClosest && closestIds.size === 1) {
+              steps.push('הכי קרוב לממוצע (' + calc.A + ', מרחק ' + r.dist + '): +' + fmtNum(Math.ceil(calc.A * effAvgMult)));
+            } else if (isClosest && closestIds.size >= 2) {
+              steps.push('תיקו על הכי קרוב לממוצע (מרחק ' + r.dist + '): ' + fmtNum(rules.avgTiePenalty) + '- (אין בונוס ממוצע)');
+            }
+            if (gotImpTie) {
+              steps.push('תיקו על הכי רחוק מהממוצע: ' + fmtNum(rules.impTiePenalty) + '-');
+            }
+          }
+
+          // 3. Imp Proximity
+          if (impRec && effProxRange > 0 && !(isExtreme && sr.extreme.cancelImpProx)) {
+            const diff = Math.abs(impRec.number - r.number);
+            if (diff <= effProxRange) {
+              steps.push('קרבת אימפוסטר (הפרש ' + diff + ' ≤ ±' + effProxRange + ' מ-' + impRec.number + '): ' + fmtNum(rules.impProximityPenalty) + '-');
+            }
+          }
+
+          // 4. Emoji
+          const em = EMOJI_MAP[r.emoji];
+          if (isHunters && hunterNameSet.has(r.name)) {
+            steps.push('ציידים (' + em.unicode + ' כמו האימפוסטר): +' + fmtNum(sr.hunters.reward) + ' (ניצל מההתנגשות)');
+          } else if (em.group === 'bank') {
+            if ((bankGroups[r.emoji] || []).length === 1) {
+              if (magnetActive.length === 1) {
+                steps.push('בנק יחיד ' + em.unicode + ': +' + fmtNum(Math.max(0, rules.bankSoloBonus - actualSteal)) + ' (' + fmtNum(rules.bankSoloBonus) + ' פחות ' + fmtNum(actualSteal) + ' שנגנבו ע"י המגנט)');
+              } else {
+                steps.push('בנק יחיד ' + em.unicode + ': +' + fmtNum(rules.bankSoloBonus));
+              }
+            } else if (r.halved) {
+              steps.push('התנגשות ' + em.unicode + ': חלוקה ב-2 מ-' + fmtNum(r.afterPen !== undefined ? r.afterPen : r.workingScore) + ' ← ' + fmtNum(r.postPenaltyScore) + ' (הפסד ' + fmtNum(r.divisionLoss || 0) + '-, מתוכו ' + rules.divisionBankSharePct + '% = ' + fmtNum(r.divisionBankGain || 0) + ' לבנק)');
+            } else {
+              steps.push('התנגשות ' + em.unicode + ': ניצל בזכות השוחד הגבוה ביותר (ללא חלוקה וללא בונוס +' + fmtNum(rules.bankSoloBonus) + ')');
+            }
+          } else if (em.group === 'rps') {
+            if (rpsSymbols.length === 3) {
+              steps.push('משולש אבן-שוק (' + em.unicode + '): ' + fmtNum(rules.rpsTrianglePenalty) + '-');
+            } else if (rpsSymbols.length === 1) {
+              steps.push('אבן-שוק סמל יחיד (' + em.unicode + '): +' + fmtNum(rules.rpsSoloBonus));
+            } else if (rpsSymbols.length === 2) {
+              if (r.rpsLoss > 0) steps.push('הפסד אבן-שוק (' + em.unicode + '): ' + fmtNum(r.rpsLoss) + '- (חצי מממוצע המנצחים, לא נכנס לקופה)');
+              else steps.push('ניצחון אבן-שוק (' + em.unicode + '): +' + fmtNum(calc.rpsWinGain || 0) + ' (חצי מממוצע המפסידים)');
+            }
+          } else if (em.group === 'magnet') {
+            if (magnetActive.length >= 2) {
+              if (r.magnetCollisionType === 'div') {
+                steps.push('התנגשות מגנטים 🧲: חלוקה ב-' + rules.magnetCollisionDivisor + ' מ-' + fmtNum(r.afterPen !== undefined ? r.afterPen : r.workingScore) + ' = הפסד ' + fmtNum(r.divisionLoss || 0) + '- (> ' + fmtNum(rules.magnetCollisionPenalty) + ' ← חלה חלוקה, ' + rules.divisionBankSharePct + '% = ' + fmtNum(r.divisionBankGain || 0) + ' לבנק)');
+              } else if (r.magnetCollisionType === 'flat') {
+                steps.push('התנגשות מגנטים 🧲: חלוקה ב-' + rules.magnetCollisionDivisor + ' הייתה פחות מ-' + fmtNum(rules.magnetCollisionPenalty) + ' ← חל קנס קבוע ' + fmtNum(rules.magnetCollisionPenalty) + '- (100% לבנק)');
+              } else {
+                steps.push('התנגשות מגנטים 🧲: ניצל בזכות השוחד הגבוה ביותר');
+              }
+            } else if (bankSolo.length > 0) {
+              steps.push('מגנט יחיד 🧲: גנב ' + fmtNum(actualSteal) + ' × ' + bankSolo.length + ' = +' + fmtNum(actualSteal * bankSolo.length));
+            } else {
+              steps.push('מגנט פספס 🧲: אין שחקני בנק יחידים ← ' + fmtNum(rules.magnetMissPenalty) + '-');
+            }
+          }
+
+          // 5. Snitch
+          if (snitchHitsBySnitcher[r.id]) {
+            snitchHitsBySnitcher[r.id].forEach(function (ev) {
+              steps.push('הלשנה מוצלחת על ' + ev.targetName + ': +' + fmtNum(ev.amount) + (ev.amount < rules.snitchStealAmount ? ' (הוגבל ליתרת הקורבן)' : ''));
+            });
+          }
+          if (snitchMissBySnitcher[r.id]) {
+            snitchMissBySnitcher[r.id].forEach(function (ev) {
+              steps.push('הלשנה שגויה על ' + ev.targetName + ': +0');
+            });
+          }
+          if (snitchHitsByTarget[r.id]) {
+            steps.push('הולשן ע"י ' + fmtList(snitchHitsByTarget[r.id].map(function (ev) { return ev.snitcherName; })) + ': ' + fmtNum(r.snitchLoss || 0) + '-');
+          }
+
+          // 6. Bribe shield & 0-floor
+          if (r.bribeBlocked > 0) {
+            steps.push('מגן שוחד חסם ' + fmtNum(r.bribeBlocked) + '- מהקנסות/הפסדים');
+          }
+          if (r.floorSaved > 0) {
+            steps.push('רצפת 0: נעצר ב-0 (נחסכו ' + fmtNum(r.floorSaved) + ' נקודות מתחת לאפס)');
+          }
+
+          // 7. Prize Bank Payout (Exact / Near / Blocked)
+          if (r.bankBonus > 0) {
+            steps.push('זכייה מהקופה (' + (r.dist === 0 ? 'בול 100%' : ('קרוב ' + rules.nearAvgPotPercent + '%')) + '): +' + fmtNum(r.bankBonus));
+          } else if (rules.enablePrizeBank && !isExtreme) {
+            if (rules.noBankPayoutOnSinglePlayer && active.length === 1 && r.dist === 0) {
+              steps.push('ללא זכייה מהקופה: בסבב של שחקן יחיד אין זכיות מהקופה');
+            } else if (r.dist === 0 && calc.prizeBankPaid === 0) {
+              steps.push('בול בממוצע אך הקופה הייתה 0 (+0)');
+            } else if (effNearRange > 0 && r.dist > 0 && r.dist <= effNearRange && calc.bankPayoutType === 'exact') {
+              steps.push('קרוב לממוצע אך מישהו פגע בול (הקופה הלכה לבול)');
+            } else if (effNearRange > 0 && r.dist > 0 && r.dist <= effNearRange && calc.prizeBankPaid === 0) {
+              steps.push('קרוב לממוצע אך הקופה הייתה 0 (+0)');
+            }
+          }
+        }
+
+        // C. Birthday Bonus (or why blocked) & Auto-Trophy
+        if (r.birthdayBonus > 0) {
+          steps.push('מזל טוב 🥳 (סיים ב-' + fmtNum(r.birthdayTriggerScore) + ', ללא פיקדון פעיל): +' + fmtNum(r.birthdayBonus) + ' מהבנק');
+        } else if (r.birthdayTriggerScore !== null && r.birthdayBonus === 0) {
+          steps.push('מזל טוב 🥳 (סיים ב-' + fmtNum(r.birthdayTriggerScore) + '): +0 כי הקופה הייתה ריקה');
+        } else if (r.birthdayBlockedByDeposit) {
+          steps.push('ללא מתנת יומולדת 000: קיים פיקדון פעיל בבנק (תנאי המענק הוא היעדר פיקדון)');
+        }
+
+        if (r.trophiesBought > 0) {
+          steps.push('קניית גביע אוטומטית 🏆: ' + fmtNum(r.trophiesSpent) + '- עבור ' + (r.trophiesBought > 1 ? (r.trophiesBought + ' גביעים') : 'גביע') + ' (סה"כ ' + r.newTrophies + ')');
+        }
+
+        steps.forEach(function (st) {
+          out.push('  • ' + st + '.');
+        });
+      });
     }
 
     return out;
@@ -376,8 +648,12 @@
         lines.push('בול בממוצע! ' + fmtList(calc.bankPayoutWinners) + ' לקח את כל הקופה (+' + calc.prizeBankPaid + resetSuffix + ')! 🏦');
       } else if (calc.bankPayoutType === 'near' && calc.prizeBankPaid > 0) {
         const resetSuffix = impWonBank ? ' — אימפוסטר מתאפס' : '';
-        lines.push('קרוב לממוצע! ' + fmtList(calc.bankPayoutWinners) + ' לקח חצי מהקופה (+' + calc.prizeBankPaid + resetSuffix + ')! 🏦');
+        const nearLabel = rules.nearAvgPotPercent === 25 ? 'רבע מהקופה' : (rules.nearAvgPotPercent + '% מהקופה');
+        lines.push('קרוב לממוצע! ' + fmtList(calc.bankPayoutWinners) + ' לקח ' + nearLabel + ' (+' + calc.prizeBankPaid + resetSuffix + ')! 🏦');
       }
+    }
+    if (Array.isArray(calc.doubleTieCappedNames) && calc.doubleTieCappedNames.length > 0) {
+      lines.push('⚖️ תקרת התנגשות כפולה: ' + fmtList(calc.doubleTieCappedNames) + ' שילמו מקסימום ' + fmtNum(rules.doubleTiePenaltyCap) + '- סה"כ.');
     }
     if (rules.enablePrizeBank && state.settings.waIncludeBank && typeof calc.prizeBankAfter === 'number') {
       lines.push('- קופה 🏦: ' + calc.prizeBankAfter);
@@ -554,6 +830,41 @@
       }
     }
 
+    // Deposits, Birthday & Trophies Summary
+    if (Array.isArray(calc.depositEvents) && calc.depositEvents.length > 0) {
+      lines.push('');
+      lines.push('- השקעות ופיקדונות 💸:');
+      if (calc.depositBankruptcy) {
+        const bNames = calc.depositEvents.filter(function (ev) { return ev.type === 'bankrupt'; }).map(function (ev) { return ev.playerName; });
+        lines.push('💥 פשיטת רגל בבנק! לא היה מספיק בקופה (נדרש ' + fmtNum(calc.depositTotalOwed) + ', קיים ' + fmtNum(calc.prizeBankBefore) + ') — ' + fmtList(bNames) + ' לא קיבלו כלום והכסף נשאר בבנק!');
+      }
+      calc.depositEvents.forEach(function (ev) {
+        if (ev.type === 'mature') {
+          lines.push('• ' + ev.playerName + ' קיבל החזר פיקדון של +' + fmtNum(ev.payout) + ' מהבנק!');
+        } else if (ev.type === 'place') {
+          lines.push('• ' + ev.playerName + ' הפקיד ' + fmtNum(ev.amount) + ' ל-' + ev.term + ' סבבים (החזר צפוי: ' + fmtNum(ev.payout) + ').');
+        }
+      });
+    }
+
+    if (Array.isArray(calc.birthdayEvents) && calc.birthdayEvents.length > 0) {
+      lines.push('');
+      calc.birthdayEvents.forEach(function (ev) {
+        if (ev.amount > 0) {
+          lines.push('🥳 מזל טוב! ' + ev.playerName + ' הגיע ל-' + fmtNum(ev.triggerScore) + ' וקיבל +' + fmtNum(ev.amount) + ' מהבנק!');
+        } else {
+          lines.push('🥳 מזל טוב ל' + ev.playerName + ' (' + fmtNum(ev.triggerScore) + '), אך הקופה ריקה!');
+        }
+      });
+    }
+
+    if (Array.isArray(calc.trophyEvents) && calc.trophyEvents.length > 0) {
+      lines.push('');
+      calc.trophyEvents.forEach(function (ev) {
+        lines.push('🏆 ' + ev.playerName + ' הגיע ליעד וקנה אוטומטית ' + (ev.bought > 1 ? (ev.bought + ' גביעים') : 'גביע') + ' ב-' + fmtNum(ev.spent) + '! (סה"כ ' + ev.newTrophies + ' 🏆)');
+      });
+    }
+
     lines.push('');
 
     // Absent players
@@ -561,25 +872,32 @@
     if (absent.length === 0) {
       lines.push('אין!');
     } else {
-      lines.push(fmtList(absent.map(function (r) { return r.name; })) + ' (' + rules.absentPenalty + '-)');
+      lines.push(absent.map(function (r) {
+        const pen = typeof r.absentPenaltyApplied === 'number' ? r.absentPenaltyApplied : Scorer.computeAbsentPenalty(r.oldScore, rules);
+        const forf = r.depositForfeited ? ' + הפסד פיקדון' : '';
+        return r.name + ' (' + fmtNum(pen) + '-' + forf + ')';
+      }).join(', '));
     }
 
     // Optional updated standings
     if (state.settings.waIncludeScores) {
       lines.push('');
       lines.push('*ניקוד מעודכן 🏆:*');
-      const sorted = records.slice().sort(function (a, b) { return b.newScore - a.newScore; });
+      const sorted = records.slice().sort(function (a, b) {
+        const td = (b.newTrophies || 0) - (a.newTrophies || 0);
+        return td !== 0 ? td : (b.newScore - a.newScore);
+      });
       sorted.forEach(function (r) {
         const dStr = r.delta > 0 ? '+' + r.delta : String(r.delta);
-        lines.push('• ' + r.name + ': *' + r.newScore + '* (' + dStr + ')');
+        const tStr = (r.newTrophies || 0) > 0 ? (' [🏆×' + r.newTrophies + ']') : '';
+        lines.push('• ' + r.name + tStr + ': *' + r.newScore + '* (' + dStr + ')');
       });
     }
 
-    // Optional detailed special interactions & numbers breakdown (at very end under WhatsApp spacing)
+    // Optional detailed special interactions & numbers breakdown (at very end, collapsed behind 4000 Zero-Width Joiners)
     if (state.settings.waIncludeInteractions) {
-      lines.push(' ');
       lines.push('');
-      lines.push('');
+      lines.push('\u200D'.repeat(4000));
       buildSpecialInteractionsLines(state, calc).forEach(function (ln) {
         lines.push(ln);
       });

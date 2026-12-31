@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WhatsApp Points Scorer</title>
-  <link rel="stylesheet" href="css/styles.css?v=7">
+  <link rel="stylesheet" href="css/styles.css?v=8">
 </head>
 <body>
   <div class="container">
@@ -14,7 +14,7 @@
       <div class="row-between" style="margin-bottom: 10px;">
         <div class="row-inline" style="gap: 8px;">
           <h1>WhatsApp Points Scorer</h1>
-          <span id="appVersionPill" class="pill">v7</span>
+          <span id="appVersionPill" class="pill">v8</span>
           <span id="customRulesBadge" class="pill custom hidden">Custom Rules</span>
         </div>
         <div class="row-inline">
@@ -66,6 +66,7 @@
 
     <nav class="tab-bar" role="tablist" aria-label="Main Sections">
       <button type="button" class="tab-btn active" role="tab" data-tab="play" aria-selected="true">🎯 Play</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="shop" aria-selected="false">🏪 Shop</button>
       <button type="button" class="tab-btn" role="tab" data-tab="rules" aria-selected="false">📖 Rules</button>
       <button type="button" class="tab-btn" role="tab" data-tab="stats" aria-selected="false">📊 Stats</button>
       <button type="button" class="tab-btn" role="tab" data-tab="history" aria-selected="false">📜 History</button>
@@ -86,6 +87,8 @@
           </div>
           <button type="button" id="btnToggleQuickEdit" class="small">Edit Players / Scores</button>
         </div>
+
+        <div id="timeTurnBanner" class="timeturn-banner hidden" style="margin-bottom: 10px;"></div>
 
         <div class="table-wrap">
           <table aria-label="Current Standings">
@@ -160,6 +163,7 @@
         </div>
 
         <div id="specialRoundBanner" class="special-banner hidden"></div>
+        <div id="fridayPickerBanner" class="info-box hidden" style="margin-top: 0; margin-bottom: 10px;"></div>
         <div id="snitchActiveBanner" class="snitch-banner hidden"></div>
         <div id="roundRuleHint" class="muted" style="margin-bottom: 10px;"></div>
 
@@ -202,6 +206,35 @@
         </div>
 
         <div id="previewContainer" class="preview-box hidden"></div>
+      </div>
+    </section>
+
+    <!-- TAB 1B: SHOP & TROPHIES -->
+    <section id="tab-shop" class="tab-panel hidden">
+      <div class="card">
+        <div class="row-between" style="margin-bottom: 10px;">
+          <div>
+            <h2 style="margin: 0;">🏪 Shop &amp; Trophies (חנות וגביעים)</h2>
+            <div class="muted">Buy items with your points before a round, or activate a Time Turn right after results are posted.</div>
+          </div>
+        </div>
+
+        <div class="row-inline" style="margin-bottom: 12px;">
+          <label for="selectShopPlayer" style="font-size: 14px; font-weight: 700; white-space: nowrap;">Shop as:</label>
+          <select id="selectShopPlayer" style="flex: 1;"></select>
+        </div>
+
+        <div id="shopPlayerStatus" class="info-box" style="margin-top: 0; margin-bottom: 12px;"></div>
+        <div id="shopTrophyLeaderBox" class="special-banner hidden" style="margin-bottom: 12px;"></div>
+        <div id="shopFeedback" class="muted" style="margin-bottom: 10px;"></div>
+
+        <div id="shopItemsGrid" class="shop-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2>⏱️ Post-Round Time Turn (משחזר)</h2>
+        <div class="muted" style="margin-bottom: 10px;">After results are posted (and before saving the next round), a player holding a Time Turn can revert ONLY their own score back to what it was before the round (cannot undo a Trophy).</div>
+        <div id="shopTimeTurnList" class="stack"></div>
       </div>
     </section>
 
@@ -370,6 +403,10 @@
               <input type="number" id="rule_impTiePenalty" min="0" data-rule="impTiePenalty">
             </div>
             <div>
+              <label class="field-label" for="rule_doubleTiePenaltyCap">Double-Tie Cap (Avg+Imp)</label>
+              <input type="number" id="rule_doubleTiePenaltyCap" min="0" data-rule="doubleTiePenaltyCap">
+            </div>
+            <div>
               <label class="field-label" for="rule_impProximityRange">Imp Proximity Range (±N)</label>
               <input type="number" id="rule_impProximityRange" min="0" max="500" data-rule="impProximityRange">
             </div>
@@ -390,6 +427,10 @@
               <input type="number" id="rule_rpsTrianglePenalty" min="0" data-rule="rpsTrianglePenalty">
             </div>
             <div>
+              <label class="field-label" for="rule_rpsScoreMultiplier">RPS Avg Multiplier (0.5 = half)</label>
+              <input type="number" id="rule_rpsScoreMultiplier" min="0" max="10" step="0.1" data-rule="rpsScoreMultiplier">
+            </div>
+            <div>
               <label class="field-label" for="rule_magnetStealAmount">Magnet Steal (per Solo Bank)</label>
               <input type="number" id="rule_magnetStealAmount" min="0" data-rule="magnetStealAmount">
             </div>
@@ -398,16 +439,68 @@
               <input type="number" id="rule_magnetMissPenalty" min="0" data-rule="magnetMissPenalty">
             </div>
             <div>
-              <label class="field-label" for="rule_magnetCollisionPenalty">Magnet Collision Penalty</label>
+              <label class="field-label" for="rule_magnetCollisionPenalty">Magnet Collision Flat Penalty</label>
               <input type="number" id="rule_magnetCollisionPenalty" min="0" data-rule="magnetCollisionPenalty">
             </div>
             <div>
-              <label class="field-label" for="rule_absentPenalty">Absent Penalty</label>
-              <input type="number" id="rule_absentPenalty" min="0" data-rule="absentPenalty">
+              <label class="field-label" for="rule_magnetCollisionDivisor">Magnet Collision Divisor (÷1.5)</label>
+              <input type="number" id="rule_magnetCollisionDivisor" min="1" max="10" step="0.1" data-rule="magnetCollisionDivisor">
             </div>
             <div>
-              <label class="field-label" for="rule_nearAvgRange">Near-Avg 50% Bank Distance</label>
+              <label class="field-label" for="rule_absentPenaltyPct">Absent Penalty (%)</label>
+              <input type="number" id="rule_absentPenaltyPct" min="0" max="100" step="1" data-rule="absentPenaltyPct">
+            </div>
+            <div>
+              <label class="field-label" for="rule_absentPenaltyMin">Absent Penalty Min</label>
+              <input type="number" id="rule_absentPenaltyMin" min="0" data-rule="absentPenaltyMin">
+            </div>
+            <div>
+              <label class="field-label" for="rule_absentPenaltyMax">Absent Penalty Max</label>
+              <input type="number" id="rule_absentPenaltyMax" min="0" data-rule="absentPenaltyMax">
+            </div>
+            <div>
+              <label class="field-label" for="rule_nearAvgRange">Near-Avg Bank Distance</label>
               <input type="number" id="rule_nearAvgRange" min="0" max="100" data-rule="nearAvgRange">
+            </div>
+            <div>
+              <label class="field-label" for="rule_nearAvgPotPercent">Near-Avg Pot Payout (%)</label>
+              <input type="number" id="rule_nearAvgPotPercent" min="0" max="100" step="5" data-rule="nearAvgPotPercent">
+            </div>
+            <div>
+              <label class="field-label" for="rule_divisionBankSharePct">Bank Share of Division Losses (%)</label>
+              <input type="number" id="rule_divisionBankSharePct" min="0" max="100" step="5" data-rule="divisionBankSharePct">
+            </div>
+            <div>
+              <label class="field-label" for="rule_birthdayBonusAmount">Birthday (000) Bonus</label>
+              <input type="number" id="rule_birthdayBonusAmount" min="0" data-rule="birthdayBonusAmount">
+            </div>
+            <div>
+              <label class="field-label" for="rule_trophyBaseCost">Trophy Base Cost</label>
+              <input type="number" id="rule_trophyBaseCost" min="100" data-rule="trophyBaseCost">
+            </div>
+            <div>
+              <label class="field-label" for="rule_trophyCostIncrement">Trophy Cost Increment (+/trophy)</label>
+              <input type="number" id="rule_trophyCostIncrement" min="0" data-rule="trophyCostIncrement">
+            </div>
+            <div>
+              <label class="field-label" for="rule_timeTurnCost">Time Turn Cost (משחזר)</label>
+              <input type="number" id="rule_timeTurnCost" min="0" data-rule="timeTurnCost">
+            </div>
+            <div>
+              <label class="field-label" for="rule_depositMaxPercent">Deposit Max (% of score)</label>
+              <input type="number" id="rule_depositMaxPercent" min="1" max="100" data-rule="depositMaxPercent">
+            </div>
+            <div>
+              <label class="field-label" for="rule_depositMaxAmount">Deposit Max Amount</label>
+              <input type="number" id="rule_depositMaxAmount" min="1" data-rule="depositMaxAmount">
+            </div>
+            <div>
+              <label class="field-label" for="rule_depositMult3">Deposit 3-Round Multiplier</label>
+              <input type="number" id="rule_depositMult3" min="1" max="10" step="0.1" data-rule="depositMult3">
+            </div>
+            <div>
+              <label class="field-label" for="rule_depositMult5">Deposit 5-Round Multiplier</label>
+              <input type="number" id="rule_depositMult5" min="1" max="10" step="0.1" data-rule="depositMult5">
             </div>
           </div>
 
@@ -444,6 +537,18 @@
             <label class="checkbox-row">
               <input type="checkbox" id="chkNoImpSingle">
               <span>No Impostor when only 1 player participates</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkNoBankSingle">
+              <span>No Prize Bank payouts (Exact/Near Avg) when only 1 player participates</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkEnableBirthday">
+              <span>Enable Birthday Bonus (+1,001 from Bank when ending in 000 with no active deposit)</span>
+            </label>
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkEnableDeposits">
+              <span>Enable Bank Deposits / Investments (3 rounds ×1.5, 5 rounds ×2)</span>
             </label>
             <label class="checkbox-row">
               <input type="checkbox" id="chkAllowNegative">
@@ -759,13 +864,13 @@
     </section>
   </div>
 
-  <script src="js/config.js?v=7"></script>
-  <script src="js/state.js?v=7"></script>
-  <script src="js/engine.js?v=7"></script>
-  <script src="js/whatsapp.js?v=7"></script>
-  <script src="js/rules.js?v=7"></script>
-  <script src="js/stats.js?v=7"></script>
-  <script src="js/sync.js?v=7"></script>
-  <script src="js/app.js?v=7"></script>
+  <script src="js/config.js?v=8"></script>
+  <script src="js/state.js?v=8"></script>
+  <script src="js/engine.js?v=8"></script>
+  <script src="js/whatsapp.js?v=8"></script>
+  <script src="js/rules.js?v=8"></script>
+  <script src="js/stats.js?v=8"></script>
+  <script src="js/sync.js?v=8"></script>
+  <script src="js/app.js?v=8"></script>
 </body>
 </html>
