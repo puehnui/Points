@@ -894,13 +894,16 @@
       });
     }
 
-    // Optional detailed special interactions & numbers breakdown (at very end, collapsed behind 4000 Zero-Width Joiners)
+    // Optional detailed special interactions & numbers breakdown (at very end, collapsed behind 4000 Zero-Width Spaces)
     if (state.settings.waIncludeInteractions) {
-      lines.push('');
-      lines.push('\u200D'.repeat(4000));
-      buildSpecialInteractionsLines(state, calc).forEach(function (ln) {
-        lines.push(ln);
-      });
+      const detailLines = buildSpecialInteractionsLines(state, calc);
+      if (detailLines.length > 0) {
+        lines.push('');
+        lines.push('\u200B'.repeat(4000) + detailLines[0]);
+        for (let i = 1; i < detailLines.length; i++) {
+          lines.push(detailLines[i]);
+        }
+      }
     }
 
     return lines.join('\n');
