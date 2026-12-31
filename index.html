@@ -4,35 +4,39 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WhatsApp Points Scorer</title>
-  <link rel="stylesheet" href="css/styles.css?v=9">
+  <link rel="stylesheet" href="css/styles.css?v=10">
 </head>
 <body>
   <div class="container">
     <div id="globalErrorBox" class="error-box hidden"></div>
 
     <header class="card top-card">
-      <div class="row-between" style="margin-bottom: 10px;">
-        <div class="row-inline" style="gap: 8px;">
+      <div class="header-bar">
+        <div class="header-brand">
           <h1>WhatsApp Points Scorer</h1>
-          <span id="appVersionPill" class="pill">v9</span>
+          <span id="appVersionPill" class="pill">v10</span>
           <span id="customRulesBadge" class="pill custom hidden">Custom Rules</span>
         </div>
-        <div class="row-inline">
-          <span id="payloadSizePill" class="pill">0.0 KB</span>
-          <span id="syncStatusPill" class="pill">Connecting...</span>
+        <div class="header-tools">
+          <span id="syncStatusPill" class="pill clickable" title="Click to toggle Cloud Sync settings">Connecting...</span>
+          <button type="button" id="btnQuickSyncNow" class="icon-btn" title="Sync Now" aria-label="Sync Now">🔄</button>
           <button type="button" id="btnQuickTheme" class="icon-btn" title="Toggle Dark/Light Theme" aria-label="Toggle Dark/Light Theme">🌙</button>
         </div>
       </div>
 
-      <div class="row-inline" style="margin-bottom: 10px;">
-        <label for="selectActor" style="font-size: 14px; font-weight: 700; white-space: nowrap;">Acting As:</label>
-        <select id="selectActor" style="flex: 1;"></select>
+      <div class="actor-strip">
+        <label for="selectActor" style="font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--text-muted);">Acting As:</label>
+        <select id="selectActor"></select>
+        <button type="button" id="btnHeaderAdmin" class="small">🛠️ Admin</button>
       </div>
 
-      <details id="syncDetails">
+      <details id="syncDetails" style="margin-top: 10px;">
         <summary>
-          <span>Cloud Sync (Supabase)</span>
-          <span id="syncLastTime" class="muted" style="font-weight: 400;">Connecting...</span>
+          <span>☁️ Cloud Sync (Supabase)</span>
+          <span class="row-inline" style="gap: 6px;">
+            <span id="payloadSizePill" class="pill" style="font-size: 11px; padding: 1px 7px;">0.0 KB</span>
+            <span id="syncLastTime" class="muted" style="font-weight: 400;">Connecting...</span>
+          </span>
         </summary>
         <div class="stack" style="margin-top: 10px;">
           <div>
@@ -76,7 +80,7 @@
     <!-- TAB 1: PLAY -->
     <section id="tab-play" class="tab-panel">
       <div class="card">
-        <div class="row-between" style="margin-bottom: 8px;">
+        <div class="row-between" style="margin-bottom: 10px;">
           <div>
             <div class="row-inline" style="gap: 8px;">
               <h2 style="margin: 0;">Live Standings</h2>
@@ -85,7 +89,7 @@
             </div>
             <div id="roundBanner" class="muted" style="margin-top: 4px;"></div>
           </div>
-          <button type="button" id="btnToggleQuickEdit" class="small">Edit Players / Scores</button>
+          <button type="button" id="btnToggleQuickEdit" class="small">🛠️ Quick Admin</button>
         </div>
 
         <div id="timeTurnBanner" class="timeturn-banner hidden" style="margin-bottom: 10px;"></div>
@@ -104,18 +108,29 @@
           </table>
         </div>
 
-        <div id="quickEditPanel" class="hidden" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
-          <div class="row-between" style="margin-bottom: 8px;">
-            <h3 style="margin: 0;">Edit Players, Scores &amp; Prize Bank</h3>
+        <div id="quickEditPanel" class="admin-panel hidden">
+          <div class="row-between" style="margin-bottom: 10px;">
+            <div>
+              <h3 style="margin: 0;">🛠️ Quick Admin — Players, Scores, Items &amp; Bank</h3>
+              <div class="muted" style="font-size: 12px;">Use quick +/- buttons or edit directly, then save.</div>
+            </div>
             <button type="button" id="btnAddPlayer" class="small">+ Add Player</button>
           </div>
           <div id="quickEditList" class="stack"></div>
-          <div style="margin-top: 10px;">
-            <label class="field-label" for="inputPrizeBankOverride">Prize Bank (Accumulated Pot)</label>
+          <div class="admin-bank-box">
+            <div class="row-between" style="margin-bottom: 6px;">
+              <label class="field-label" for="inputPrizeBankOverride" style="margin: 0; color: var(--bank-text);">🏦 Prize Bank (Accumulated Pot)</label>
+              <div class="chip-row">
+                <button type="button" class="xs" data-bank-delta="-500">-500</button>
+                <button type="button" class="xs" data-bank-delta="500">+500</button>
+                <button type="button" class="xs" data-bank-delta="1000">+1k</button>
+                <button type="button" class="xs danger" data-bank-set="0">Set 0</button>
+              </div>
+            </div>
             <input type="number" inputmode="numeric" id="inputPrizeBankOverride" min="0">
           </div>
           <div class="row-inline" style="margin-top: 10px;">
-            <button type="button" id="btnSaveQuickEdit" class="primary" style="flex: 1;">Save Changes</button>
+            <button type="button" id="btnSaveQuickEdit" class="primary" style="flex: 1;">Save Admin Changes</button>
             <button type="button" id="btnCancelQuickEdit">Cancel</button>
           </div>
         </div>
@@ -124,48 +139,78 @@
       <div class="card">
         <div class="row-between" style="margin-bottom: 10px;">
           <h2 style="margin: 0;">Round Entry</h2>
-          <div class="row-inline" style="gap: 6px;">
-            <label class="muted" for="inputDay">Day:</label>
-            <input type="number" id="inputDay" min="1" style="width: 64px; min-height: 36px; padding: 4px 8px;">
-            <select id="selectWeekday" aria-label="Day of Week" style="width: 82px; min-height: 36px; padding: 4px 6px;">
-              <option value="0">Sun</option>
-              <option value="1">Mon</option>
-              <option value="2">Tue</option>
-              <option value="3">Wed</option>
-              <option value="4">Thu</option>
-              <option value="5">Fri</option>
-              <option value="6">Sat</option>
-            </select>
-            <select id="selectSlot" aria-label="Time Slot" style="width: 88px; min-height: 36px; padding: 4px 6px;"></select>
+          <div class="chip-row">
+            <button type="button" id="btnPrevSlot" class="xs" title="Previous Round Slot">‹ Prev</button>
+            <button type="button" id="btnNextSlot" class="xs" title="Next Round Slot">Next ›</button>
+            <button type="button" id="btnAllPresent" class="xs" title="Mark all players present">All Present</button>
+            <button type="button" id="btnQuickClearTop" class="xs" title="Clear all inputs">Clear</button>
           </div>
         </div>
 
-        <div class="row-inline" style="margin-bottom: 10px;">
-          <label for="selectSpecialOverride" class="muted" style="font-weight: 600; white-space: nowrap;">Special Round:</label>
-          <select id="selectSpecialOverride" style="flex: 1; min-height: 38px; padding: 4px 8px;">
-            <option value="auto">Auto (Weekly Sun–Thu 20:00 Schedule)</option>
-            <option value="none">🎲 Normal Round (Override)</option>
-            <option value="extraLarge">🫈 Extra-Large (Sun 20:00)</option>
-            <option value="hunters">🙃 Hunters (Mon 20:00)</option>
-            <option value="extreme">⛰️ Extreme (Tue 20:00)</option>
-            <option value="bribe">💰 Bribe (Wed 20:00)</option>
-            <option value="extraSmall">👶 Extra-Small (Thu 20:00)</option>
-          </select>
-        </div>
+        <div class="round-controls-bar">
+          <div class="schedule-row">
+            <div class="schedule-inputs">
+              <label class="muted" for="inputDay" style="font-weight: 600;">Day</label>
+              <input type="number" id="inputDay" min="1" style="width: 62px; min-height: 34px; padding: 3px 8px; font-size: 14px;">
+              <select id="selectWeekday" aria-label="Day of Week" style="width: 82px; min-height: 34px; padding: 3px 6px; font-size: 14px;">
+                <option value="0">Sun</option>
+                <option value="1">Mon</option>
+                <option value="2">Tue</option>
+                <option value="3">Wed</option>
+                <option value="4">Thu</option>
+                <option value="5">Fri</option>
+                <option value="6">Sat</option>
+              </select>
+              <select id="selectSlot" aria-label="Time Slot" style="width: 96px; min-height: 34px; padding: 3px 6px; font-size: 14px;"></select>
+            </div>
+            <div id="slotChipsRow" class="chip-row"></div>
+          </div>
 
-        <div class="row-inline" style="margin-bottom: 10px;">
-          <label for="selectSnitchOverride" class="muted" style="font-weight: 600; white-space: nowrap;">Snitching (הלשנה):</label>
-          <select id="selectSnitchOverride" style="flex: 1; min-height: 38px; padding: 4px 8px;">
-            <option value="auto" id="optSnitchAuto">Auto (Follow Settings / 10:00 Schedule)</option>
-            <option value="on">🕵️ Force ON for this round</option>
-            <option value="off">🚫 Force OFF for this round</option>
-          </select>
+          <div>
+            <div class="muted" style="font-size: 12px; font-weight: 700; margin-bottom: 4px;">Special Round:</div>
+            <div id="specialChipsRow" class="chip-row">
+              <button type="button" class="chip-btn" data-special-chip="auto">✨ Auto</button>
+              <button type="button" class="chip-btn" data-special-chip="none">🎲 Normal</button>
+              <button type="button" class="chip-btn" data-special-chip="extraLarge">🫈 XL</button>
+              <button type="button" class="chip-btn" data-special-chip="hunters">🙃 Hunters</button>
+              <button type="button" class="chip-btn" data-special-chip="extreme">⛰️ Extreme</button>
+              <button type="button" class="chip-btn" data-special-chip="bribe">💰 Bribe</button>
+              <button type="button" class="chip-btn" data-special-chip="extraSmall">👶 XS</button>
+            </div>
+            <select id="selectSpecialOverride" class="hidden" aria-hidden="true">
+              <option value="auto">Auto</option>
+              <option value="none">Normal</option>
+              <option value="extraLarge">Extra-Large</option>
+              <option value="hunters">Hunters</option>
+              <option value="extreme">Extreme</option>
+              <option value="bribe">Bribe</option>
+              <option value="extraSmall">Extra-Small</option>
+            </select>
+          </div>
+
+          <div class="row-between">
+            <div class="row-inline" style="gap: 6px;">
+              <span class="muted" style="font-size: 12px; font-weight: 700;">Snitching (הלשנה):</span>
+              <div id="snitchChipsRow" class="chip-row">
+                <button type="button" class="chip-btn" data-snitch-chip="auto" id="btnSnitchChipAuto">Auto</button>
+                <button type="button" class="chip-btn" data-snitch-chip="on">🕵️ ON</button>
+                <button type="button" class="chip-btn" data-snitch-chip="off">🚫 OFF</button>
+              </div>
+            </div>
+            <select id="selectSnitchOverride" class="hidden" aria-hidden="true">
+              <option value="auto" id="optSnitchAuto">Auto</option>
+              <option value="on">ON</option>
+              <option value="off">OFF</option>
+            </select>
+          </div>
         </div>
 
         <div id="specialRoundBanner" class="special-banner hidden"></div>
         <div id="fridayPickerBanner" class="info-box hidden" style="margin-top: 0; margin-bottom: 10px;"></div>
         <div id="snitchActiveBanner" class="snitch-banner hidden"></div>
         <div id="roundRuleHint" class="muted" style="margin-bottom: 10px;"></div>
+
+        <div id="roundProgressStrip" class="progress-strip"></div>
 
         <details id="quickFillDetails" style="margin-bottom: 10px;">
           <summary><span>⚡ Quick Paste / Fill Tools</span></summary>
@@ -186,15 +231,16 @@
 
         <div id="playerInputsContainer"></div>
 
+        <div id="liveCalcStrip" class="live-calc-strip hidden"></div>
         <div id="roundErrorBox" class="error-box hidden" style="margin-top: 10px; margin-bottom: 0;"></div>
 
         <div class="actions-grid">
-          <button type="button" id="btnPreview">Preview Results</button>
-          <button type="button" id="btnSaveRound" class="primary">Save Round</button>
+          <button type="button" id="btnPreview">👁️ Preview Results</button>
+          <button type="button" id="btnSaveRound" class="primary">💾 Save Round</button>
           <button type="button" id="btnTestRandomMessage" style="grid-column: 1 / -1;">🎲 Test Random Message (Keep My Choices)</button>
-          <button type="button" id="btnCopyHebrewSummary" class="whatsapp" style="grid-column: 1 / -1;">Copy WhatsApp Message (עברית)</button>
-          <button type="button" id="btnCopySummary">Copy Detailed Breakdown</button>
-          <button type="button" id="btnUndoRound" class="danger">Undo Last Round</button>
+          <button type="button" id="btnCopyHebrewSummary" class="whatsapp" style="grid-column: 1 / -1;">📋 Copy WhatsApp Message (עברית)</button>
+          <button type="button" id="btnCopySummary">📄 Copy Detailed Breakdown</button>
+          <button type="button" id="btnUndoRound" class="danger">↩️ Undo Last Round</button>
         </div>
         <div id="actionFeedback" class="muted" style="margin-top: 8px;"></div>
 
@@ -267,8 +313,15 @@
     <section id="tab-stats" class="tab-panel hidden">
       <div class="card">
         <div class="row-between" style="margin-bottom: 10px;">
-          <h2 style="margin: 0;">Score Progression</h2>
-          <span id="statsRoundsCount" class="muted">0 rounds</span>
+          <div>
+            <h2 style="margin: 0;">Score Progression</h2>
+            <div id="statsRoundsCount" class="muted">0 rounds</div>
+          </div>
+          <div id="chartModeChips" class="chip-row">
+            <button type="button" class="chip-btn active" data-chart-mode="scores">📈 Scores</button>
+            <button type="button" class="chip-btn" data-chart-mode="bank">🏦 Prize Bank</button>
+            <button type="button" class="chip-btn" data-chart-mode="swings">⚡ Round Swings</button>
+          </div>
         </div>
         <div id="scoreChartContainer" class="chart-box"></div>
       </div>
@@ -279,24 +332,50 @@
       </div>
 
       <div class="card">
-        <h2>Player Breakdown</h2>
+        <div class="row-between" style="margin-bottom: 8px;">
+          <h2 style="margin: 0;">🏅 Hall of Fame &amp; Fun Awards</h2>
+          <span class="muted" style="font-size: 12px;">Computed from full round history</span>
+        </div>
+        <div id="statsAwardsGrid" class="awards-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="row-between" style="margin-bottom: 8px;">
+          <h2 style="margin: 0;">Player Breakdown</h2>
+          <span class="muted" style="font-size: 12px;">Click headers to sort</span>
+        </div>
         <div class="table-wrap">
-          <table aria-label="Player Statistics">
+          <table aria-label="Player Statistics" id="statsPlayerTable">
             <thead>
               <tr>
-                <th>Player</th>
-                <th class="num">Avg Δ</th>
-                <th class="num">Best</th>
-                <th class="num">Worst</th>
-                <th class="num">Imp</th>
-                <th class="num">Rem✓</th>
-                <th class="num">Avg✓</th>
+                <th class="sortable" data-sort="name">Player</th>
+                <th class="num sortable" data-sort="score">Score</th>
+                <th class="num sortable" data-sort="avgDelta">Avg Δ</th>
+                <th class="num sortable" data-sort="best">Best</th>
+                <th class="num sortable" data-sort="worst">Worst</th>
+                <th class="num sortable" data-sort="imp">Imp</th>
+                <th class="num sortable" data-sort="remPct">Rem%</th>
+                <th class="num sortable" data-sort="avgDist">Avg Dist</th>
+                <th class="num sortable" data-sort="streak">Streak</th>
                 <th class="num">Top Emoji</th>
               </tr>
             </thead>
             <tbody id="statsPlayerBody"></tbody>
           </table>
         </div>
+      </div>
+
+      <div class="card">
+        <div class="row-between" style="margin-bottom: 8px;">
+          <h2 style="margin: 0;">🎭 Emoji Meta &amp; Performance</h2>
+          <span class="muted" style="font-size: 12px;">Pick share &amp; average round Δ</span>
+        </div>
+        <div id="statsEmojiMetaGrid" class="emoji-meta-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2>✨ Special Rounds Breakdown</h2>
+        <div id="statsSpecialBreakdown" class="stats-grid"></div>
       </div>
     </section>
 
@@ -865,13 +944,15 @@
     </section>
   </div>
 
-  <script src="js/config.js?v=9"></script>
-  <script src="js/state.js?v=9"></script>
-  <script src="js/engine.js?v=9"></script>
-  <script src="js/whatsapp.js?v=9"></script>
-  <script src="js/rules.js?v=9"></script>
-  <script src="js/stats.js?v=9"></script>
-  <script src="js/sync.js?v=9"></script>
-  <script src="js/app.js?v=9"></script>
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="js/config.js?v=10"></script>
+  <script src="js/state.js?v=10"></script>
+  <script src="js/engine.js?v=10"></script>
+  <script src="js/whatsapp.js?v=10"></script>
+  <script src="js/rules.js?v=10"></script>
+  <script src="js/stats.js?v=10"></script>
+  <script src="js/sync.js?v=10"></script>
+  <script src="js/app.js?v=10"></script>
 </body>
 </html>

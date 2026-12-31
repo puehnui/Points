@@ -15,6 +15,21 @@
     quickEditDraft: null
   };
 
+  function showToast(msg, variant) {
+    const container = document.getElementById('toastContainer');
+    if (!container || !msg) return;
+    const el = document.createElement('div');
+    el.className = 'toast' + (variant ? ' toast-' + variant : '');
+    el.textContent = msg;
+    container.appendChild(el);
+    setTimeout(function () {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 0.2s ease';
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 220);
+    }, 2400);
+  }
+  App.showToast = showToast;
+
   function resolveTheme(prefTheme) {
     if (prefTheme === 'dark' || prefTheme === 'light') return prefTheme;
     return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
@@ -152,7 +167,7 @@
     const rules = ctx.rules;
 
     const bankPill = document.getElementById('prizeBankPill');
-    bankPill.textContent = 'Prize Bank: ' + App.state.prizeBank + ' pts';
+    bankPill.textContent = '🏦 Prize Bank: ' + App.state.prizeBank.toLocaleString('en-US') + ' pts';
     bankPill.classList.toggle('hidden', !rules.enablePrizeBank);
 
     const spPill = document.getElementById('activeSpecialPill');
@@ -171,7 +186,7 @@
     document.getElementById('roundBanner').textContent =
       'Day ' + App.state.day + ' (' + ctx.weekdayMeta.en + ') — ' + App.state.slot +
       ' (Round ' + App.state.roundNumber + ')' +
-      (ctx.snitchActive ? ' | 🕵️ Snitching ON' : '');
+      (ctx.snitchActive ? ' · 🕵️ Snitching ON' : '');
 
     const lastResult = App.state.history.length > 0 ? App.state.history[0] : null;
     const sorted = App.state.players.slice().sort(function (a, b) {
@@ -179,6 +194,7 @@
       return td !== 0 ? td : (b.score - a.score);
     });
     const tbody = document.getElementById('standingsBody');
+    const medals = ['🥇', '🥈', '🥉'];
 
     tbody.innerHTML = sorted.map(function (p, rank) {
       let lastCell = '<span class="delta-zero">—</span>';
@@ -195,14 +211,24 @@
       let depTag = '';
       if (p.deposit) {
         depTag = p.deposit.roundsRemaining <= 0
-          ? '<span class="deposit-badge">💸 Matures (+' + p.deposit.payout + ')</span>'
-          : '<span class="deposit-badge">💸 ' + p.deposit.amount + '→' + p.deposit.payout + ' (' + p.deposit.roundsRemaining + 'r)</span>';
+          ? '<span class="deposit-badge">💸 Matures (+' + p.deposit.payout.toLocaleString('en-US') + ')</span>'
+          : '<span class="deposit-badge">💸 ' + p.deposit.amount.toLocaleString('en-US') + '→' + p.deposit.payout.toLocaleString('en-US') + ' (' + p.deposit.roundsRemaining + 'r)</span>';
       }
+      const nextTrophyCost = Scorer.getNextTrophyCost(p, rules);
+      const pct = nextTrophyCost > 0 ? Math.max(0, Math.min(100, Math.round((Math.max(0, p.score) / nextTrophyCost) * 100))) : 0;
+      const progressHtml = '<div class="trophy-progress-wrap">' +
+        '<div class="trophy-progress-track"><div class="trophy-progress-fill" style="width:' + pct + '%;"></div></div>' +
+        '<span class="trophy-progress-label">' + pct + '% → 🏆</span>' +
+      '</div>';
+      const rankLabel = rank < 3 ? medals[rank] : String(rank + 1);
       return '<tr>' +
-        '<td class="muted" style="width:28px;">' + (rank + 1) + '</td>' +
-        '<td><span class="player-dot" style="background:' + esc(p.color) + ';"></span><strong>' + esc(p.name) + '</strong>' + trophyTag + ttTag + depTag + lastImpTag + '</td>' +
+        '<td style="width:30px; text-align:center; font-weight:700;">' + rankLabel + '</td>' +
+        '<td>' +
+          '<div><span class="player-dot" style="background:' + esc(p.color) + ';"></span><strong>' + esc(p.name) + '</strong>' + trophyTag + ttTag + depTag + lastImpTag + '</div>' +
+          progressHtml +
+        '</td>' +
         '<td class="num">' + lastCell + '</td>' +
-        '<td class="num"><strong>' + p.score + '</strong></td>' +
+        '<td class="num"><strong>' + p.score.toLocaleString('en-US') + '</strong></td>' +
       '</tr>';
     }).join('');
 
@@ -248,12 +274,28 @@
     const canRemove = App.quickEditDraft.length > 2;
 
     list.innerHTML = App.quickEditDraft.map(function (p, idx) {
-      return '<div class="row-inline" style="gap: 6px;">' +
-        '<input type="color" data-edit-color="' + idx + '" value="' + esc(p.color) + '" title="Player Color">' +
-        '<input type="text" data-edit-name="' + idx + '" value="' + esc(p.name) + '" placeholder="Player name" style="flex: 2; min-width: 100px;">' +
-        '<input type="number" inputmode="numeric" data-edit-score="' + idx + '" value="' + p.score + '" title="Score" style="flex: 1; min-width: 76px;">' +
-        '<input type="number" inputmode="numeric" min="0" data-edit-trophies="' + idx + '" value="' + (p.trophies || 0) + '" title="Trophies (🏆)" style="width: 58px;">' +
-        (canRemove ? '<button type="button" class="danger small" data-remove-player="' + idx + '" title="Remove player">✕</button>' : '') +
+      const depBtn = p.deposit
+        ? '<button type="button" class="xs danger" data-clear-deposit="' + idx + '" title="Cancel active deposit">💸 Clear Dep</button>'
+        : '';
+      return '<div class="admin-player-row">' +
+        '<div class="row-inline" style="gap: 6px; flex-wrap: nowrap;">' +
+          '<input type="color" data-edit-color="' + idx + '" value="' + esc(p.color) + '" title="Player Color">' +
+          '<input type="text" data-edit-name="' + idx + '" value="' + esc(p.name) + '" placeholder="Player name" style="min-width: 100px; min-height: 36px; font-size: 14px;">' +
+        '</div>' +
+        '<div class="admin-stepper">' +
+          '<button type="button" class="xs" data-score-delta="' + idx + '" data-delta="-500">-500</button>' +
+          '<input type="number" inputmode="numeric" data-edit-score="' + idx + '" value="' + p.score + '" title="Score" style="width: 88px; min-height: 34px; font-size: 14px; text-align: right;">' +
+          '<button type="button" class="xs" data-score-delta="' + idx + '" data-delta="500">+500</button>' +
+          '<button type="button" class="xs" data-score-delta="' + idx + '" data-delta="1000">+1k</button>' +
+        '</div>' +
+        '<div class="admin-stepper">' +
+          '<button type="button" class="xs" data-trophy-delta="' + idx + '" data-delta="-1" title="Remove Trophy">−🏆</button>' +
+          '<input type="number" inputmode="numeric" min="0" data-edit-trophies="' + idx + '" value="' + (p.trophies || 0) + '" title="Trophies" style="width: 48px; min-height: 34px; font-size: 13px; text-align: center; padding: 2px;">' +
+          '<button type="button" class="xs" data-trophy-delta="' + idx + '" data-delta="1" title="Add Trophy">+🏆</button>' +
+          '<button type="button" class="xs' + (p.timeTurn ? ' primary' : '') + '" data-toggle-tt="' + idx + '" title="Toggle Time Turn (משחזר)">⏱️' + (p.timeTurn ? ' ON' : '') + '</button>' +
+          depBtn +
+          (canRemove ? '<button type="button" class="danger xs" data-remove-player="' + idx + '" title="Remove player">✕</button>' : '') +
+        '</div>' +
       '</div>';
     }).join('');
 
@@ -319,6 +361,74 @@
     }
   }
 
+  function isPlayerInputReady(inp, eff) {
+    if (!inp) return false;
+    if (inp.absent) return true;
+    if (inp.number === '' || inp.number === null || inp.number === undefined) return false;
+    const n = Number(inp.number);
+    if (!Number.isInteger(n) || n < 0 || n > eff.maxNumber) return false;
+    if (!Number.isInteger(inp.remainder) || inp.remainder < 0 || inp.remainder >= eff.remainderDivisor) return false;
+    if (!inp.emoji || !Scorer.EMOJI_MAP[inp.emoji]) return false;
+    return true;
+  }
+
+  function updateRoundLiveUI() {
+    const ctx = Scorer.getEffectiveRoundContext(App.state);
+    const eff = ctx.eff;
+    const strip = document.getElementById('roundProgressStrip');
+    const liveStrip = document.getElementById('liveCalcStrip');
+
+    let readyCount = 0;
+    const chipsHtml = App.state.players.map(function (p) {
+      const inp = App.formInputs[p.id];
+      const ready = isPlayerInputReady(inp, eff);
+      if (ready) readyCount++;
+      const cardEl = document.getElementById('pcard-' + p.id);
+      if (cardEl) {
+        cardEl.classList.toggle('card-ready', ready && !inp.absent);
+        const badge = cardEl.querySelector('[data-ready-badge]');
+        if (badge) {
+          if (inp.absent) {
+            badge.className = 'pending-badge';
+            badge.textContent = 'Absent';
+          } else if (ready) {
+            badge.className = 'ready-badge';
+            badge.textContent = '✓ Ready';
+          } else {
+            badge.className = 'pending-badge';
+            badge.textContent = 'Incomplete';
+          }
+        }
+      }
+      const cls = inp && inp.absent ? 'chip-btn absent-chip' : (ready ? 'chip-btn ready' : 'chip-btn');
+      const icon = inp && inp.absent ? '😶' : (ready ? '✓' : '•');
+      return '<button type="button" class="' + cls + '" data-jump-player="' + esc(p.id) + '">' + icon + ' ' + esc(p.name) + '</button>';
+    }).join('');
+
+    if (strip) {
+      strip.innerHTML =
+        '<span class="muted" style="font-weight:700; white-space:nowrap;">' + readyCount + ' / ' + App.state.players.length + ' Ready</span>' +
+        '<div class="chip-row">' + chipsHtml + '</div>';
+    }
+
+    if (liveStrip) {
+      if (readyCount === App.state.players.length) {
+        const calc = Scorer.calculateRound(App.state, App.formInputs);
+        if (!calc.error) {
+          const impPart = calc.impName ? ('🗡️ Imp: ' + calc.impName) : 'No Imp';
+          liveStrip.innerHTML =
+            '<span>⚡ Live: S=<strong>' + calc.S + '</strong> · R=<strong>' + calc.rem + '</strong> · A=<strong>' + calc.A + '</strong> · ' + esc(impPart) + ' · 🏦 ' + calc.prizeBankAfter.toLocaleString('en-US') + '</span>' +
+            '<button type="button" class="xs primary" id="btnLiveStripPreview">Preview</button>';
+          liveStrip.classList.remove('hidden');
+        } else {
+          liveStrip.classList.add('hidden');
+        }
+      } else {
+        liveStrip.classList.add('hidden');
+      }
+    }
+  }
+
   function renderPlayerInputs() {
     const ctx = Scorer.getEffectiveRoundContext(App.state);
     const rules = ctx.rules;
@@ -332,12 +442,21 @@
     document.getElementById('selectSpecialOverride').value = App.state.specialOverride || 'auto';
     const snOvrSel = document.getElementById('selectSnitchOverride');
     if (snOvrSel) snOvrSel.value = App.state.snitchOverride || 'auto';
-    const snAutoOpt = document.getElementById('optSnitchAuto');
-    if (snAutoOpt) {
-      const modeHint = rules.snitchMode === 'off'
-        ? 'Disabled in Settings'
-        : (ctx.snitchAutoActive ? 'Currently ON — ' + App.state.slot : 'Currently OFF — ' + App.state.slot);
-      snAutoOpt.textContent = 'Auto (' + modeHint + ')';
+
+    // Update Special & Snitch quick chips
+    const curSpec = App.state.specialOverride || 'auto';
+    document.querySelectorAll('#specialChipsRow [data-special-chip]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-special-chip') === curSpec);
+    });
+    const curSnitch = App.state.snitchOverride || 'auto';
+    document.querySelectorAll('#snitchChipsRow [data-snitch-chip]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-snitch-chip') === curSnitch);
+    });
+    const snChipAuto = document.getElementById('btnSnitchChipAuto');
+    if (snChipAuto) {
+      snChipAuto.textContent = rules.snitchMode === 'off'
+        ? 'Auto (OFF)'
+        : ('Auto (' + (ctx.snitchAutoActive ? 'ON' : 'OFF') + ')');
     }
 
     const slotSel = document.getElementById('selectSlot');
@@ -346,6 +465,14 @@
       const disabledSat = (rules.skipSaturdayMorning && ctx.weekday === 6 && s === '10:00') ? ' (skipped)' : '';
       return '<option value="' + esc(s) + '"' + (s === App.state.slot ? ' selected' : '') + '>' + esc(s + disabledSat) + '</option>';
     }).join('');
+
+    const slotChipsRow = document.getElementById('slotChipsRow');
+    if (slotChipsRow) {
+      slotChipsRow.innerHTML = slots.map(function (s) {
+        const isSkipped = rules.skipSaturdayMorning && ctx.weekday === 6 && s === '10:00';
+        return '<button type="button" class="chip-btn' + (s === App.state.slot ? ' active' : '') + '" data-slot-chip="' + esc(s) + '"' + (isSkipped ? ' disabled title="Saturday 10:00 is skipped"' : '') + '>🕒 ' + esc(s) + '</button>';
+      }).join('');
+    }
 
     renderSpecialBanners(ctx);
 
@@ -366,6 +493,7 @@
     container.innerHTML = App.state.players.map(function (p) {
       const inp = App.formInputs[p.id];
       const dis = inp.absent ? 'disabled' : '';
+      const ready = isPlayerInputReady(inp, eff);
 
       const remButtons = remValues.map(function (v) {
         return '<button type="button" class="choice-btn' + (inp.remainder === v ? ' selected' : '') + '" data-pid="' + p.id + '" data-rem="' + v + '" ' + dis + '>' + v + '</button>';
@@ -390,18 +518,28 @@
       if (rules.enableDeposits) {
         if (p.deposit && p.deposit.roundsRemaining > 0) {
           depositHtml = '<div class="extra-field-box">' +
-            '<div class="muted">💸 <strong>Active Bank Deposit:</strong> ' + p.deposit.amount + ' → ' + p.deposit.payout +
+            '<div class="muted">💸 <strong>Active Bank Deposit:</strong> ' + p.deposit.amount.toLocaleString('en-US') + ' → ' + p.deposit.payout.toLocaleString('en-US') +
             ' (' + p.deposit.roundsRemaining + ' round' + (p.deposit.roundsRemaining === 1 ? '' : 's') + ' left · max 1 active; forfeited if absent)</div>' +
           '</div>';
         } else {
           const maturingNote = (p.deposit && p.deposit.roundsRemaining <= 0)
-            ? '<div class="muted" style="color: var(--pos); font-weight: 600; margin-bottom: 4px;">💸 Deposit matures this round (+' + p.deposit.payout + ' before calculations if Bank has enough)!</div>'
+            ? '<div class="muted" style="color: var(--pos); font-weight: 600; margin-bottom: 4px;">💸 Deposit matures this round (+' + p.deposit.payout.toLocaleString('en-US') + ' before calculations if Bank has enough)!</div>'
             : '';
           const effectivePreScore = p.score + ((p.deposit && p.deposit.roundsRemaining <= 0 && (!rules.enablePrizeBank || App.state.prizeBank >= p.deposit.payout)) ? p.deposit.payout : 0);
           const maxDep = Scorer.getMaxDeposit(effectivePreScore, rules);
+          const halfDep = Math.max(0, Math.floor(maxDep / 2));
           depositHtml = '<div class="extra-field-box">' +
             maturingNote +
-            '<label class="field-label">💸 Bank Deposit / פיקדון (Optional · max ' + maxDep + ' [up to ' + rules.depositMaxPercent + '%, cap ' + rules.depositMaxAmount + '])</label>' +
+            '<div class="row-between" style="margin-bottom: 6px;">' +
+              '<label class="field-label" style="margin: 0;">💸 Bank Deposit / פיקדון (max ' + maxDep.toLocaleString('en-US') + ')</label>' +
+              (maxDep > 0 ? '<div class="chip-row">' +
+                '<button type="button" class="xs" data-pid="' + p.id + '" data-quick-dep="' + halfDep + '" ' + dis + '>50% (' + halfDep + ')</button>' +
+                '<button type="button" class="xs" data-pid="' + p.id + '" data-quick-dep="' + maxDep + '" ' + dis + '>Max (' + maxDep + ')</button>' +
+                '<button type="button" class="xs' + (String(inp.depositTerm) === '3' ? ' primary' : '') + '" data-pid="' + p.id + '" data-quick-dep-term="3" ' + dis + '>3r ×' + rules.depositMult3 + '</button>' +
+                '<button type="button" class="xs' + (String(inp.depositTerm) === '5' ? ' primary' : '') + '" data-pid="' + p.id + '" data-quick-dep-term="5" ' + dis + '>5r ×' + rules.depositMult5 + '</button>' +
+                (inp.depositAmount || inp.depositTerm ? '<button type="button" class="xs danger" data-pid="' + p.id + '" data-quick-dep-clear="1" ' + dis + '>✕</button>' : '') +
+              '</div>' : '') +
+            '</div>' +
             '<div class="snitch-grid">' +
               '<input type="number" inputmode="numeric" min="1" max="' + maxDep + '" data-pid="' + p.id + '" data-dep-amt="1" value="' + esc(inp.depositAmount) + '" placeholder="Amount (0–' + maxDep + ')" ' + dis + '>' +
               '<select data-pid="' + p.id + '" data-dep-term="1" ' + dis + '>' +
@@ -416,49 +554,66 @@
 
       let bribeHtml = '';
       if (ctx.isBribe) {
-        const maxBribeHint = rules.allowNegativeScores ? '0+' : ('0–' + Math.max(0, p.score));
+        const maxBribe = rules.allowNegativeScores ? 999999 : Math.max(0, p.score);
+        const maxBribeHint = rules.allowNegativeScores ? '0+' : ('0–' + maxBribe.toLocaleString('en-US'));
+        const quickBribes = [100, 250, 500, 1000].filter(function (v) { return rules.allowNegativeScores || v <= maxBribe; });
         bribeHtml = '<div class="extra-field-box">' +
-          '<label class="field-label">💰 Bribe (Optional, ' + maxBribeHint + ' · protects ' + ctx.sr.bribe.shieldMultiplier + '× losses)</label>' +
-          '<input type="number" inputmode="numeric" min="0"' + (rules.allowNegativeScores ? '' : ' max="' + Math.max(0, p.score) + '"') +
+          '<div class="row-between" style="margin-bottom: 6px;">' +
+            '<label class="field-label" style="margin: 0;">💰 Bribe (' + maxBribeHint + ' · protects ' + ctx.sr.bribe.shieldMultiplier + '×)</label>' +
+            '<div class="chip-row">' +
+              quickBribes.map(function (v) {
+                return '<button type="button" class="xs' + (String(inp.bribe) === String(v) ? ' primary' : '') + '" data-pid="' + p.id + '" data-quick-bribe="' + v + '" ' + dis + '>' + v + '</button>';
+              }).join('') +
+              (inp.bribe ? '<button type="button" class="xs danger" data-pid="' + p.id + '" data-quick-bribe="" ' + dis + '>✕</button>' : '') +
+            '</div>' +
+          '</div>' +
+          '<input type="number" inputmode="numeric" min="0"' + (rules.allowNegativeScores ? '' : ' max="' + maxBribe + '"') +
             ' data-pid="' + p.id + '" data-bribe="1" value="' + esc(inp.bribe) + '" placeholder="0 (leave blank for no bribe)" ' + dis + '>' +
         '</div>';
       }
 
       let snitchHtml = '';
       if (ctx.snitchActive) {
-        const targetOpts = '<option value="">— No Snitch —</option>' +
-          App.state.players.filter(function (other) { return other.id !== p.id; }).map(function (other) {
-            return '<option value="' + esc(other.id) + '"' + (inp.snitchTarget === other.id ? ' selected' : '') + '>' + esc(other.name) + '</option>';
-          }).join('');
-        const emojiOpts = '<option value="">— Pick Emoji —</option>' +
-          Scorer.EMOJIS.map(function (em) {
-            return '<option value="' + em.id + '"' + (inp.snitchEmoji === em.id ? ' selected' : '') + '>' + em.unicode + ' ' + em.label + '</option>';
-          }).join('');
+        const otherPlayers = App.state.players.filter(function (other) { return other.id !== p.id; });
+        const targetChips = otherPlayers.map(function (other) {
+          return '<button type="button" class="chip-btn' + (inp.snitchTarget === other.id ? ' active' : '') + '" data-pid="' + p.id + '" data-snitch-target-btn="' + esc(other.id) + '" ' + dis + '>' + esc(other.name) + '</button>';
+        }).join('');
+        const emojiBtns = Scorer.EMOJIS.map(function (em) {
+          return '<button type="button" class="snitch-emoji-btn' + (inp.snitchEmoji === em.id ? ' active' : '') + '" data-pid="' + p.id + '" data-snitch-emoji-btn="' + em.id + '" title="' + esc(em.label) + '" ' + dis + '>' + em.unicode + '</button>';
+        }).join('');
 
         snitchHtml = '<div class="extra-field-box">' +
-          '<label class="field-label">🕵️ Snitch (Optional · Fee ' + rules.snitchFee + ' → Steal ' + rules.snitchStealAmount + ')</label>' +
-          '<div class="snitch-grid">' +
-            '<select data-pid="' + p.id + '" data-snitch-target="1" ' + dis + '>' + targetOpts + '</select>' +
-            '<select data-pid="' + p.id + '" data-snitch-emoji="1" ' + dis + '>' + emojiOpts + '</select>' +
+          '<div class="row-between" style="margin-bottom: 6px;">' +
+            '<label class="field-label" style="margin: 0;">🕵️ Snitch (Optional · Fee ' + rules.snitchFee + ' → Steal ' + rules.snitchStealAmount + ')</label>' +
+            (inp.snitchTarget || inp.snitchEmoji ? '<button type="button" class="xs danger" data-pid="' + p.id + '" data-snitch-clear="1" ' + dis + '>✕ Clear</button>' : '') +
           '</div>' +
+          '<div class="chip-row" style="margin-bottom: 6px;">' + targetChips + '</div>' +
+          '<div class="snitch-emoji-row">' + emojiBtns + '</div>' +
         '</div>';
       }
 
       const absPenPreview = Scorer.computeAbsentPenalty(p.score, rules);
       const trophyPill = (p.trophies || 0) > 0 ? '<span class="trophy-badge">🏆×' + p.trophies + '</span>' : '';
       const ttPill = p.timeTurn ? '<span class="item-badge">⏱️</span>' : '';
+      const badgeHtml = inp.absent
+        ? '<span class="pending-badge" data-ready-badge="1">Absent</span>'
+        : (ready ? '<span class="ready-badge" data-ready-badge="1">✓ Ready</span>' : '<span class="pending-badge" data-ready-badge="1">Incomplete</span>');
 
-      return '<div class="player-card' + (inp.absent ? ' absent-card' : '') + '">' +
+      return '<div class="player-card' + (inp.absent ? ' absent-card' : (ready ? ' card-ready' : '')) + '" id="pcard-' + esc(p.id) + '" style="border-left-color:' + esc(p.color) + ';">' +
         '<div class="row-between">' +
-          '<div>' +
-            '<span class="player-dot" style="background:' + esc(p.color) + ';"></span>' +
+          '<div class="row-inline" style="gap: 6px;">' +
+            '<span class="player-dot" style="background:' + esc(p.color) + '; margin-right: 0;"></span>' +
             '<strong>' + esc(p.name) + '</strong>' + trophyPill + ttPill +
-            '<span class="muted" style="margin-left: 6px;">(' + p.score + ' pts)</span>' +
+            '<span class="muted">(' + p.score.toLocaleString('en-US') + ')</span>' +
+            badgeHtml +
           '</div>' +
-          '<label class="absent-toggle">' +
-            '<input type="checkbox" data-pid="' + p.id + '" data-absent="1"' + (inp.absent ? ' checked' : '') + '>' +
-            'Absent (-' + absPenPreview + (p.deposit ? ', loses deposit' : '') + ')' +
-          '</label>' +
+          '<div class="row-inline" style="gap: 6px;">' +
+            '<button type="button" class="xs" data-pid="' + p.id + '" data-rand-player="1" title="Fill random choice for ' + esc(p.name) + '" ' + dis + '>🎲</button>' +
+            '<label class="absent-toggle">' +
+              '<input type="checkbox" data-pid="' + p.id + '" data-absent="1"' + (inp.absent ? ' checked' : '') + '>' +
+              'Absent (-' + absPenPreview + (p.deposit ? ', -dep' : '') + ')' +
+            '</label>' +
+          '</div>' +
         '</div>' +
         '<div class="input-grid">' +
           '<div>' +
@@ -481,6 +636,8 @@
         snitchHtml +
       '</div>';
     }).join('');
+
+    updateRoundLiveUI();
   }
 
   function renderWaExportBox(calc) {
@@ -566,33 +723,46 @@
       return;
     }
 
-    list.innerHTML = filtered.map(function (item) {
+    list.innerHTML = filtered.map(function (item, pos) {
       const h = item.h;
       const idx = item.idx;
       const remDiv = h.remDivisor || 3;
       const wd = (typeof h.weekday === 'number' && Scorer.WEEKDAYS[h.weekday]) ? Scorer.WEEKDAYS[h.weekday].shortEn + ' ' : '';
       const spBadge = (h.specialId && h.specialId !== 'none' && h.specialLabel)
         ? ' <span class="pill special">' + esc(h.specialLabel) + '</span>' : '';
-      const bankInfo = typeof h.prizeBankAfter === 'number' ? ' | Bank: ' + h.prizeBankBefore + ' → ' + h.prizeBankAfter : '';
+      const impBadge = h.impName ? ' <span class="imp-badge">🗡️ ' + esc(h.impName) + '</span>' : '';
+      const bankInfo = typeof h.prizeBankAfter === 'number' ? ' · 🏦 ' + h.prizeBankBefore.toLocaleString('en-US') + '→' + h.prizeBankAfter.toLocaleString('en-US') : '';
       const lines = (h.records || []).map(function (r) {
         const em = Scorer.EMOJI_MAP[r.emoji] ? Scorer.EMOJI_MAP[r.emoji].unicode : r.emoji;
         const ch = r.absent ? 'Absent' : (r.number + ', r=' + r.remainder + ', ' + em);
-        return '<div style="font-size: 13px; margin-top: 3px;">' +
-          '<strong>' + esc(r.name) + '</strong>' + (r.isImp ? ' [IMP]' : '') + ': ' + esc(ch) + ' — ' +
-          r.oldScore + ' → <strong>' + r.newScore + '</strong> (' + fmtDelta(r.delta) + ') ' +
+        return '<div style="font-size: 13px; margin-top: 4px;">' +
+          '<strong>' + esc(r.name) + '</strong>' + (r.isImp ? ' <span class="imp-badge">IMP</span>' : '') + ': ' + esc(ch) + ' — ' +
+          r.oldScore.toLocaleString('en-US') + ' → <strong>' + r.newScore.toLocaleString('en-US') + '</strong> (' + fmtDelta(r.delta) + ') ' +
           '<span class="muted">[' + esc((r.notes || []).join(', ')) + ']</span>' +
         '</div>';
       }).join('');
 
+      const openAttr = (pos < 3 || q) ? ' open' : '';
       return '<div class="history-item">' +
-        '<div class="row-between">' +
-          '<div><strong>Day ' + h.day + ' (' + esc(wd + h.slot) + ') — Round ' + h.roundNumber + '</strong>' + spBadge + '</div>' +
-          '<div class="row-inline">' +
-            '<span class="muted">S=' + h.S + ', S%' + remDiv + '=' + h.rem + ', A=' + h.A + esc(bankInfo) + '</span>' +
-            '<button type="button" class="small" data-copy-history-he="' + idx + '">Copy WA (עברית)</button>' +
-            '<button type="button" class="small" data-copy-history-en="' + idx + '">Copy EN</button>' +
+        '<details class="history-details"' + openAttr + '>' +
+          '<summary>' +
+            '<div class="row-inline" style="gap: 6px; flex: 1;">' +
+              '<strong>R' + h.roundNumber + ' · Day ' + h.day + ' (' + esc(wd + h.slot) + ')</strong>' +
+              spBadge + impBadge +
+            '</div>' +
+            '<span class="muted" style="font-size: 12px;">S=' + h.S + ', A=' + h.A + esc(bankInfo) + '</span>' +
+          '</summary>' +
+          '<div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-light);">' +
+            '<div class="row-between" style="margin-bottom: 6px;">' +
+              '<span class="muted" style="font-size: 12px;">S=' + h.S + ', S%' + remDiv + '=' + h.rem + ', A=' + h.A + esc(bankInfo) + '</span>' +
+              '<div class="row-inline" style="gap: 6px;">' +
+                '<button type="button" class="xs whatsapp" data-copy-history-he="' + idx + '">Copy WA (עברית)</button>' +
+                '<button type="button" class="xs" data-copy-history-en="' + idx + '">Copy EN</button>' +
+              '</div>' +
+            '</div>' +
+            lines +
           '</div>' +
-        '</div>' + lines +
+        '</details>' +
       '</div>';
     }).join('');
   }
@@ -732,7 +902,9 @@
     App.addAudit('Shop', player.name + ' bought Time Turn (⏱️) for ' + rules.timeTurnCost + ' (' + oldScore + '→' + player.score + ')');
     App.saveState(false);
     App.renderAll();
-    if (fb) fb.textContent = '⏱️ ' + player.name + ' bought Time Turn (-' + rules.timeTurnCost + ' pts)!';
+    const okMsg = '⏱️ ' + player.name + ' bought Time Turn (-' + rules.timeTurnCost + ' pts)!';
+    if (fb) fb.textContent = okMsg;
+    showToast(okMsg, 'success');
   }
 
   function activateTimeTurn(playerId) {
@@ -760,6 +932,7 @@
     const okMsg = '⏱️ ' + player.name + ' activated Time Turn! Score reverted ' + beforeRevert + ' → ' + player.score + '.';
     if (fbShop) fbShop.textContent = okMsg;
     if (fbPlay) fbPlay.textContent = okMsg;
+    showToast(okMsg, 'success');
   }
 
   function renderRulesTab() {
@@ -916,6 +1089,166 @@
       applyPrefs();
     });
 
+    const syncPill = document.getElementById('syncStatusPill');
+    if (syncPill) {
+      syncPill.addEventListener('click', function () {
+        const det = document.getElementById('syncDetails');
+        if (det) det.open = !det.open;
+      });
+    }
+
+    const btnQuickSync = document.getElementById('btnQuickSyncNow');
+    if (btnQuickSync) {
+      btnQuickSync.addEventListener('click', function () {
+        if (!Sync.isReady()) {
+          showToast('Cloud sync is paused (Local Only).');
+          return;
+        }
+        App.showSyncNotice('');
+        Sync.pull(App, false);
+        showToast('Syncing with cloud...');
+      });
+    }
+
+    const btnHeaderAdmin = document.getElementById('btnHeaderAdmin');
+    if (btnHeaderAdmin) {
+      btnHeaderAdmin.addEventListener('click', function () {
+        switchTab('play');
+        const panel = document.getElementById('quickEditPanel');
+        if (panel) {
+          const opening = panel.classList.contains('hidden');
+          panel.classList.toggle('hidden', !opening);
+          if (opening) {
+            App.quickEditDraft = Scorer.clonePlayers(App.state.players);
+            renderQuickEdit();
+            if (panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        }
+      });
+    }
+
+    function stepSchedule(direction) {
+      const rules = Scorer.getActiveRules(App.state);
+      const slots = (App.state.settings && Array.isArray(App.state.settings.timeSlots) && App.state.settings.timeSlots.length > 0)
+        ? App.state.settings.timeSlots : Scorer.DEFAULT_TIME_SLOTS;
+      if (direction > 0) {
+        const nextPos = Scorer.getNextSchedulePosition(App.state);
+        App.state.day = nextPos.day;
+        App.state.weekday = nextPos.weekday;
+        App.state.slot = nextPos.slot;
+      } else {
+        let day = App.state.day || 1;
+        let weekday = (typeof App.state.weekday === 'number') ? App.state.weekday : ((day - 1) % 7);
+        let slotIdx = slots.indexOf(App.state.slot);
+        if (slotIdx < 0) slotIdx = 0;
+        if (slotIdx > 0) {
+          slotIdx -= 1;
+        } else if (day > 1) {
+          day -= 1;
+          weekday = (weekday + 6) % 7;
+          slotIdx = slots.length - 1;
+        }
+        if (rules.skipSaturdayMorning && weekday === 6 && slots[slotIdx] === '10:00' && slots.length > 1) {
+          if (day > 1) {
+            day -= 1;
+            weekday = 5;
+            slotIdx = slots.length - 1;
+          } else {
+            slotIdx = 1;
+          }
+        }
+        App.state.day = day;
+        App.state.weekday = weekday;
+        App.state.slot = slots[slotIdx];
+      }
+      renderStandings();
+      renderPlayerInputs();
+    }
+
+    const btnPrevSlot = document.getElementById('btnPrevSlot');
+    if (btnPrevSlot) btnPrevSlot.addEventListener('click', function () { stepSchedule(-1); });
+    const btnNextSlot = document.getElementById('btnNextSlot');
+    if (btnNextSlot) btnNextSlot.addEventListener('click', function () { stepSchedule(1); });
+
+    const btnAllPresent = document.getElementById('btnAllPresent');
+    if (btnAllPresent) {
+      btnAllPresent.addEventListener('click', function () {
+        App.state.players.forEach(function (p) {
+          if (App.formInputs[p.id]) App.formInputs[p.id].absent = false;
+        });
+        renderPlayerInputs();
+        showToast('All players marked present.');
+      });
+    }
+
+    const btnQuickClearTop = document.getElementById('btnQuickClearTop');
+    if (btnQuickClearTop) {
+      btnQuickClearTop.addEventListener('click', function () {
+        App.resetFormInputs();
+        renderPlayerInputs();
+        renderPreview(null);
+        App.showRoundError('');
+        showToast('Cleared round inputs.');
+      });
+    }
+
+    const slotChipsRow = document.getElementById('slotChipsRow');
+    if (slotChipsRow) {
+      slotChipsRow.addEventListener('click', function (e) {
+        const btn = e.target.closest('button[data-slot-chip]');
+        if (!btn || btn.disabled) return;
+        App.state.slot = btn.getAttribute('data-slot-chip');
+        renderStandings();
+        renderPlayerInputs();
+      });
+    }
+
+    const specialChipsRow = document.getElementById('specialChipsRow');
+    if (specialChipsRow) {
+      specialChipsRow.addEventListener('click', function (e) {
+        const btn = e.target.closest('button[data-special-chip]');
+        if (!btn) return;
+        App.state.specialOverride = btn.getAttribute('data-special-chip');
+        renderStandings();
+        renderPlayerInputs();
+      });
+    }
+
+    const snitchChipsRow = document.getElementById('snitchChipsRow');
+    if (snitchChipsRow) {
+      snitchChipsRow.addEventListener('click', function (e) {
+        const btn = e.target.closest('button[data-snitch-chip]');
+        if (!btn) return;
+        App.state.snitchOverride = btn.getAttribute('data-snitch-chip');
+        renderStandings();
+        renderPlayerInputs();
+      });
+    }
+
+    const progressStrip = document.getElementById('roundProgressStrip');
+    if (progressStrip) {
+      progressStrip.addEventListener('click', function (e) {
+        const btn = e.target.closest('button[data-jump-player]');
+        if (!btn) return;
+        const pid = btn.getAttribute('data-jump-player');
+        const card = document.getElementById('pcard-' + pid);
+        if (card) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const numInput = card.querySelector('input[data-num="1"]');
+          if (numInput && !numInput.disabled) numInput.focus({ preventScroll: true });
+        }
+      });
+    }
+
+    const liveCalcStrip = document.getElementById('liveCalcStrip');
+    if (liveCalcStrip) {
+      liveCalcStrip.addEventListener('click', function (e) {
+        if (e.target && e.target.id === 'btnLiveStripPreview') {
+          document.getElementById('btnPreview').click();
+        }
+      });
+    }
+
     document.getElementById('selectTheme').addEventListener('change', function () {
       App.prefs.theme = this.value;
       Scorer.savePrefs(App.prefs);
@@ -1022,6 +1355,7 @@
       if (e.target.getAttribute('data-num')) App.formInputs[pid].number = e.target.value;
       if (e.target.getAttribute('data-bribe')) App.formInputs[pid].bribe = e.target.value;
       if (e.target.getAttribute('data-dep-amt')) App.formInputs[pid].depositAmount = e.target.value;
+      updateRoundLiveUI();
     });
     inputsContainer.addEventListener('change', function (e) {
       const pid = e.target.getAttribute('data-pid');
@@ -1031,18 +1365,8 @@
         renderPlayerInputs();
       } else if (e.target.getAttribute('data-dep-term')) {
         App.formInputs[pid].depositTerm = e.target.value;
-        if (!e.target.value) {
-          App.formInputs[pid].depositAmount = '';
-          renderPlayerInputs();
-        }
-      } else if (e.target.getAttribute('data-snitch-target')) {
-        App.formInputs[pid].snitchTarget = e.target.value;
-        if (!e.target.value) {
-          App.formInputs[pid].snitchEmoji = '';
-          renderPlayerInputs();
-        }
-      } else if (e.target.getAttribute('data-snitch-emoji')) {
-        App.formInputs[pid].snitchEmoji = e.target.value;
+        if (!e.target.value) App.formInputs[pid].depositAmount = '';
+        renderPlayerInputs();
       }
     });
     inputsContainer.addEventListener('click', function (e) {
@@ -1050,11 +1374,58 @@
       if (!btn || btn.disabled) return;
       const pid = btn.getAttribute('data-pid');
       if (!App.formInputs[pid]) return;
+      const card = document.getElementById('pcard-' + pid);
+
       if (btn.hasAttribute('data-rem')) {
-        App.formInputs[pid].remainder = parseInt(btn.getAttribute('data-rem'), 10);
-        renderPlayerInputs();
+        const val = parseInt(btn.getAttribute('data-rem'), 10);
+        App.formInputs[pid].remainder = val;
+        if (card) {
+          card.querySelectorAll('button[data-rem]').forEach(function (b) {
+            b.classList.toggle('selected', parseInt(b.getAttribute('data-rem'), 10) === val);
+          });
+        }
+        updateRoundLiveUI();
       } else if (btn.hasAttribute('data-emoji')) {
-        App.formInputs[pid].emoji = btn.getAttribute('data-emoji');
+        const emId = btn.getAttribute('data-emoji');
+        App.formInputs[pid].emoji = emId;
+        if (card) {
+          card.querySelectorAll('button[data-emoji]').forEach(function (b) {
+            b.classList.toggle('selected', b.getAttribute('data-emoji') === emId);
+          });
+        }
+        updateRoundLiveUI();
+      } else if (btn.hasAttribute('data-rand-player')) {
+        const ctx = Scorer.getEffectiveRoundContext(App.state);
+        App.formInputs[pid].number = String(Math.floor(Math.random() * (ctx.eff.maxNumber + 1)));
+        App.formInputs[pid].remainder = Math.floor(Math.random() * ctx.eff.remainderDivisor);
+        App.formInputs[pid].emoji = Scorer.EMOJIS[Math.floor(Math.random() * Scorer.EMOJIS.length)].id;
+        renderPlayerInputs();
+      } else if (btn.hasAttribute('data-quick-dep')) {
+        App.formInputs[pid].depositAmount = btn.getAttribute('data-quick-dep');
+        if (!App.formInputs[pid].depositTerm) App.formInputs[pid].depositTerm = '3';
+        renderPlayerInputs();
+      } else if (btn.hasAttribute('data-quick-dep-term')) {
+        App.formInputs[pid].depositTerm = btn.getAttribute('data-quick-dep-term');
+        renderPlayerInputs();
+      } else if (btn.hasAttribute('data-quick-dep-clear')) {
+        App.formInputs[pid].depositAmount = '';
+        App.formInputs[pid].depositTerm = '';
+        renderPlayerInputs();
+      } else if (btn.hasAttribute('data-quick-bribe')) {
+        App.formInputs[pid].bribe = btn.getAttribute('data-quick-bribe');
+        renderPlayerInputs();
+      } else if (btn.hasAttribute('data-snitch-target-btn')) {
+        const tId = btn.getAttribute('data-snitch-target-btn');
+        App.formInputs[pid].snitchTarget = (App.formInputs[pid].snitchTarget === tId) ? '' : tId;
+        if (!App.formInputs[pid].snitchTarget) App.formInputs[pid].snitchEmoji = '';
+        renderPlayerInputs();
+      } else if (btn.hasAttribute('data-snitch-emoji-btn')) {
+        const emId = btn.getAttribute('data-snitch-emoji-btn');
+        App.formInputs[pid].snitchEmoji = (App.formInputs[pid].snitchEmoji === emId) ? '' : emId;
+        renderPlayerInputs();
+      } else if (btn.hasAttribute('data-snitch-clear')) {
+        App.formInputs[pid].snitchTarget = '';
+        App.formInputs[pid].snitchEmoji = '';
         renderPlayerInputs();
       }
     });
@@ -1170,7 +1541,9 @@
       App.saveState(false);
       App.renderAll();
       renderPreview(calc);
-      document.getElementById('actionFeedback').textContent = 'Saved Day ' + calc.day + ' (' + Scorer.WEEKDAYS[calc.weekday].shortEn + ' ' + calc.slot + ')!';
+      const savedMsg = 'Saved Day ' + calc.day + ' (' + Scorer.WEEKDAYS[calc.weekday].shortEn + ' ' + calc.slot + ')!';
+      document.getElementById('actionFeedback').textContent = savedMsg;
+      showToast('💾 ' + savedMsg, 'success');
     });
 
     document.getElementById('btnCopyHebrewSummary').addEventListener('click', function () {
@@ -1183,9 +1556,11 @@
       renderWaExportBox(calc);
       const msg = document.getElementById('waExportTextarea').value;
       const ok = Scorer.copyText(msg);
-      document.getElementById('actionFeedback').textContent = ok
+      const fbMsg = ok
         ? 'Hebrew WhatsApp message copied to clipboard!'
         : 'Message ready in the green box below — select and copy.';
+      document.getElementById('actionFeedback').textContent = fbMsg;
+      if (ok) showToast('📋 WhatsApp message copied!', 'success');
     });
 
     document.getElementById('btnCopyFromBox').addEventListener('click', function () {
@@ -1195,6 +1570,7 @@
       document.getElementById('actionFeedback').textContent = ok
         ? 'Copied WhatsApp message from preview box!'
         : 'Could not copy automatically — select text manually.';
+      if (ok) showToast('📋 Copied WhatsApp message!', 'success');
     });
 
     document.getElementById('btnCopySummary').addEventListener('click', function () {
@@ -1208,6 +1584,7 @@
       document.getElementById('actionFeedback').textContent = ok
         ? 'Detailed breakdown copied to clipboard!'
         : 'Could not copy automatically.';
+      if (ok) showToast('📄 Detailed breakdown copied!', 'success');
     });
 
     document.getElementById('inputHistoryFilter').addEventListener('input', renderHistory);
@@ -1262,6 +1639,7 @@
       App.saveState(false);
       App.renderAll();
       document.getElementById('actionFeedback').textContent = 'Last round undone.';
+      showToast('↩️ Last round undone.');
     });
 
     function syncQuickEditDraftFromDom() {
@@ -1304,13 +1682,60 @@
     });
 
     document.getElementById('quickEditList').addEventListener('click', function (e) {
-      const btn = e.target.closest('button[data-remove-player]');
-      if (!btn) return;
+      const removeBtn = e.target.closest('button[data-remove-player]');
+      const scoreBtn = e.target.closest('button[data-score-delta]');
+      const trophyBtn = e.target.closest('button[data-trophy-delta]');
+      const ttBtn = e.target.closest('button[data-toggle-tt]');
+      const depBtn = e.target.closest('button[data-clear-deposit]');
+      if (!removeBtn && !scoreBtn && !trophyBtn && !ttBtn && !depBtn) return;
       syncQuickEditDraftFromDom();
-      if (App.quickEditDraft.length <= 2) return;
-      App.quickEditDraft.splice(parseInt(btn.getAttribute('data-remove-player'), 10), 1);
+      const allowNeg = Scorer.getActiveRules(App.state).allowNegativeScores;
+
+      if (removeBtn) {
+        if (App.quickEditDraft.length <= 2) return;
+        App.quickEditDraft.splice(parseInt(removeBtn.getAttribute('data-remove-player'), 10), 1);
+      } else if (scoreBtn) {
+        const idx = parseInt(scoreBtn.getAttribute('data-score-delta'), 10);
+        const delta = parseInt(scoreBtn.getAttribute('data-delta'), 10) || 0;
+        if (App.quickEditDraft[idx]) {
+          const next = (App.quickEditDraft[idx].score || 0) + delta;
+          App.quickEditDraft[idx].score = allowNeg ? next : Math.max(0, next);
+        }
+      } else if (trophyBtn) {
+        const idx = parseInt(trophyBtn.getAttribute('data-trophy-delta'), 10);
+        const delta = parseInt(trophyBtn.getAttribute('data-delta'), 10) || 0;
+        if (App.quickEditDraft[idx]) {
+          App.quickEditDraft[idx].trophies = Math.max(0, (App.quickEditDraft[idx].trophies || 0) + delta);
+        }
+      } else if (ttBtn) {
+        const idx = parseInt(ttBtn.getAttribute('data-toggle-tt'), 10);
+        if (App.quickEditDraft[idx]) {
+          App.quickEditDraft[idx].timeTurn = !App.quickEditDraft[idx].timeTurn;
+        }
+      } else if (depBtn) {
+        const idx = parseInt(depBtn.getAttribute('data-clear-deposit'), 10);
+        if (App.quickEditDraft[idx]) {
+          App.quickEditDraft[idx].deposit = null;
+        }
+      }
       renderQuickEdit();
     });
+
+    const quickEditPanel = document.getElementById('quickEditPanel');
+    if (quickEditPanel) {
+      quickEditPanel.addEventListener('click', function (e) {
+        const bankDeltaBtn = e.target.closest('button[data-bank-delta]');
+        const bankSetBtn = e.target.closest('button[data-bank-set]');
+        const bankInput = document.getElementById('inputPrizeBankOverride');
+        if (!bankInput) return;
+        if (bankDeltaBtn) {
+          const d = parseInt(bankDeltaBtn.getAttribute('data-bank-delta'), 10) || 0;
+          bankInput.value = Math.max(0, (Math.round(Number(bankInput.value) || 0) + d));
+        } else if (bankSetBtn) {
+          bankInput.value = Math.max(0, parseInt(bankSetBtn.getAttribute('data-bank-set'), 10) || 0);
+        }
+      });
+    }
 
     document.getElementById('btnCancelQuickEdit').addEventListener('click', function () {
       App.quickEditDraft = null;
@@ -1327,6 +1752,9 @@
       const nextPlayers = App.quickEditDraft.map(function (d, idx) {
         const cleanName = (d.name || '').trim() || ('Player ' + (idx + 1));
         const cleanScore = allowNeg ? Math.round(Number(d.score) || 0) : Math.max(0, Math.round(Number(d.score) || 0));
+        const cleanTrophies = Math.max(0, Math.floor(Number(d.trophies) || 0));
+        const cleanTT = Boolean(d.timeTurn);
+        const cleanDep = d.deposit ? { ...d.deposit } : null;
         const old = oldMap[d.id];
         if (!old) {
           changes.push('Added "' + cleanName + '" (' + cleanScore + ')');
@@ -1339,17 +1767,18 @@
             }
           }
           if (cleanScore !== old.score) changes.push(cleanName + ' score: ' + old.score + ' → ' + cleanScore);
-          const cleanTrophies = Math.max(0, Math.floor(Number(d.trophies) || 0));
           if (cleanTrophies !== (old.trophies || 0)) changes.push(cleanName + ' trophies: ' + (old.trophies || 0) + ' → ' + cleanTrophies);
+          if (cleanTT !== Boolean(old.timeTurn)) changes.push(cleanName + ' Time Turn: ' + (cleanTT ? 'ON' : 'OFF'));
+          if (old.deposit && !cleanDep) changes.push(cleanName + ' active deposit cleared');
         }
         return {
           id: d.id,
           name: cleanName,
           score: cleanScore,
           color: d.color,
-          trophies: Math.max(0, Math.floor(Number(d.trophies) || 0)),
-          timeTurn: Boolean(old ? old.timeTurn : d.timeTurn),
-          deposit: old && old.deposit ? { ...old.deposit } : null
+          trophies: cleanTrophies,
+          timeTurn: cleanTT,
+          deposit: cleanDep
         };
       });
 
@@ -1372,6 +1801,7 @@
       App.saveState(false);
       App.renderAll();
       document.getElementById('quickEditPanel').classList.add('hidden');
+      showToast('🛠️ Admin changes saved!', 'success');
     });
 
     const selShopPlayer = document.getElementById('selectShopPlayer');
