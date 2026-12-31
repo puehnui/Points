@@ -1075,41 +1075,45 @@
     const btnTestRand = document.getElementById('btnTestRandomMessage');
     if (btnTestRand) {
       btnTestRand.addEventListener('click', function () {
-        App.showRoundError('');
-        const ctx = Scorer.getEffectiveRoundContext(App.state);
-        const testInputs = {};
-        App.state.players.forEach(function (p) {
-          const cur = App.formInputs[p.id] || {
-            absent: false, number: '', remainder: null, emoji: null,
-            bribe: '', snitchTarget: '', snitchEmoji: '',
-            depositAmount: '', depositTerm: ''
-          };
-          if (cur.absent) {
-            testInputs[p.id] = { ...cur };
+        try {
+          App.showRoundError('');
+          const ctx = Scorer.getEffectiveRoundContext(App.state);
+          const testInputs = {};
+          App.state.players.forEach(function (p) {
+            const cur = App.formInputs[p.id] || {
+              absent: false, number: '', remainder: null, emoji: null,
+              bribe: '', snitchTarget: '', snitchEmoji: '',
+              depositAmount: '', depositTerm: ''
+            };
+            if (cur.absent) {
+              testInputs[p.id] = { ...cur };
+              return;
+            }
+            const hasNum = cur.number !== '' && cur.number !== null && cur.number !== undefined;
+            const hasRem = cur.remainder !== null && cur.remainder !== undefined;
+            const hasEmoji = Boolean(cur.emoji);
+            testInputs[p.id] = {
+              ...cur,
+              absent: false,
+              number: hasNum ? cur.number : String(Math.floor(Math.random() * (ctx.eff.maxNumber + 1))),
+              remainder: hasRem ? cur.remainder : Math.floor(Math.random() * ctx.eff.remainderDivisor),
+              emoji: hasEmoji ? cur.emoji : Scorer.EMOJIS[Math.floor(Math.random() * Scorer.EMOJIS.length)].id
+            };
+          });
+
+          const calc = Scorer.calculateRound(App.state, testInputs);
+          if (calc.error) {
+            App.showRoundError(calc.error);
             return;
           }
-          const hasNum = cur.number !== '' && cur.number !== null && cur.number !== undefined;
-          const hasRem = cur.remainder !== null && cur.remainder !== undefined;
-          const hasEmoji = Boolean(cur.emoji);
-          testInputs[p.id] = {
-            ...cur,
-            absent: false,
-            number: hasNum ? cur.number : String(Math.floor(Math.random() * (ctx.eff.maxNumber + 1))),
-            remainder: hasRem ? cur.remainder : Math.floor(Math.random() * ctx.eff.remainderDivisor),
-            emoji: hasEmoji ? cur.emoji : Scorer.EMOJIS[Math.floor(Math.random() * Scorer.EMOJIS.length)].id
-          };
-        });
-
-        const calc = Scorer.calculateRound(App.state, testInputs);
-        if (calc.error) {
-          App.showRoundError(calc.error);
-          return;
+          App.lastPreviewCalc = calc;
+          renderWaExportBox(calc);
+          const box = document.getElementById('waExportContainer');
+          if (box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          document.getElementById('actionFeedback').textContent = 'Test WhatsApp message generated (scores unchanged; your entered choices were kept).';
+        } catch (err) {
+          App.showRoundError('Test Random Message error: ' + (err && err.message ? err.message : String(err)));
         }
-        App.lastPreviewCalc = calc;
-        renderWaExportBox(calc);
-        const box = document.getElementById('waExportContainer');
-        if (box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        document.getElementById('actionFeedback').textContent = 'Test WhatsApp message generated (scores unchanged; your entered choices were kept).';
       });
     }
 
